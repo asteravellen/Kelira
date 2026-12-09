@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, Bookmark, Compass, Flame, Home, Library, ListVideo, LogIn, LogOut, Play, Plus, Search, ShieldCheck, UploadCloud, Video, X } from "lucide-react";
 
 type VideoItem = {
@@ -13,8 +13,6 @@ type VideoItem = {
 };
 type User = { id: string; email: string; handle: string; displayName: string; role: string };
 const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
-const categories = ["For you", "Music", "Travel", "Gaming", "Education", "Lifestyle", "Design", "Food", "Culture"];
-
 function duration(seconds: number | null) {
   if (!seconds) return "—";
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -26,7 +24,6 @@ function messageFrom(error: unknown) {
 export default function HomePage() {
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("For you");
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
   const [user, setUser] = useState<User | null>(null);
@@ -47,7 +44,7 @@ export default function HomePage() {
     }
   }, []);
 
-  async function loadVideos() {
+  const loadVideos = useCallback(async () => {
     setLoading(true);
     setApiError("");
     try {
@@ -58,8 +55,8 @@ export default function HomePage() {
     } catch (cause) {
       setApiError(`Cannot connect to Kelira API at ${API}. Check NEXT_PUBLIC_API_URL and make sure the API is online.`);
     } finally { setLoading(false); }
-  }
-  useEffect(() => { void loadVideos(); }, []);
+  }, []);
+  useEffect(() => { void loadVideos(); }, [loadVideos]);
 
   const filtered = useMemo(() => videos.filter((video) => {
     const text = `${video.title} ${video.description} ${video.creator.displayName} ${video.creator.handle}`.toLowerCase();
@@ -147,8 +144,7 @@ export default function HomePage() {
           <section className="hero"><div className="hero-copy"><span className="hero-tag">MADE FOR DISCOVERY</span><h2>Stories worth your time.</h2><p>Explore real uploads from creators. No sample videos or pretend playback — the feed below is connected to Kelira&apos;s video API.</p></div></section>
           <section id="videos">
             <div className="section-head"><h2>Explore videos</h2><button className="text-link refresh-button" onClick={() => void loadVideos()}>Refresh</button></div>
-            <div className="chips">{categories.map((item) => <button key={item} onClick={() => setCategory(item)} className={category === item ? "chip selected" : "chip"}>{item}</button>)}</div>
-            <div className="section-head" style={{ marginTop: 22 }}><h2>{category === "For you" ? "Latest uploads" : category}</h2><span className="text-link">{filtered.length} videos</span></div>
+            <div className="section-head" style={{ marginTop: 22 }}><h2>Latest uploads</h2><span className="text-link">{filtered.length} videos</span></div>
             {apiError ? <div className="empty-state"><strong>Video service is not connected</strong><p>{apiError}</p><button className="secondary-button" onClick={() => void loadVideos()}>Try again</button></div> : loading ? <div className="empty-state">Loading videos from Kelira…</div> : filtered.length === 0 ? <div className="empty-state"><strong>No published videos yet</strong><p>When a creator uploads and processing finishes, their video will appear here.</p>{!user && <button className="secondary-button" onClick={() => setAuthOpen(true)}>Sign in</button>}</div> :
               <div className="video-grid">{filtered.map((video) => <article className="video-card" key={video.id}><div className="thumb">{video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" /> : <div className="thumb-placeholder"><Play size={25} /></div>}<span className="duration">{duration(video.durationSeconds)}</span></div><div className="video-info"><div className="creator-avatar">{video.creator.displayName.slice(0,1).toUpperCase()}</div><div><p className="video-title">{video.title}</p><div className="video-meta">{video.creator.displayName} · @{video.creator.handle}</div></div></div></article>)}</div>}
           </section>
