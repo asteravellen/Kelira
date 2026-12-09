@@ -1,9 +1,89 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
-enum AccountRole { USER CREATOR ADMIN }
-enum VideoStatus { DRAFT UPLOADING PROCESSING READY FAILED }
-model User { id String @id @default(cuid()); email String @unique; passwordHash String; handle String @unique; displayName String; role AccountRole @default(USER); createdAt DateTime @default(now()); updatedAt DateTime @updatedAt; videos Video[]; subscriptions Subscription[]; comments Comment[]; likes VideoLike[] }
-model Video { id String @id @default(cuid()); creatorId String; creator User @relation(fields:[creatorId], references:[id]); title String; description String @default(""); visibility String @default("PUBLIC"); status VideoStatus @default(DRAFT); sourceKey String?; hlsMasterKey String?; thumbnailKey String?; allowDownload Boolean @default(false); durationSeconds Int?; createdAt DateTime @default(now()); updatedAt DateTime @updatedAt; comments Comment[]; likes VideoLike[]; @@index([creatorId, createdAt]); @@index([status, visibility]) }
-model Subscription { id String @id @default(cuid()); subscriberId String; creatorId String; subscriber User @relation(fields:[subscriberId], references:[id]); createdAt DateTime @default(now()); @@unique([subscriberId, creatorId]); @@index([creatorId]) }
-model Comment { id String @id @default(cuid()); userId String; videoId String; body String; createdAt DateTime @default(now()); user User @relation(fields:[userId], references:[id]); video Video @relation(fields:[videoId], references:[id]); @@index([videoId, createdAt]) }
-model VideoLike { id String @id @default(cuid()); userId String; videoId String; createdAt DateTime @default(now()); user User @relation(fields:[userId], references:[id]); video Video @relation(fields:[videoId], references:[id]); @@unique([userId, videoId]) }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountRole {
+  USER
+  CREATOR
+  ADMIN
+}
+
+enum VideoStatus {
+  DRAFT
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+}
+
+model User {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  passwordHash String
+  handle       String         @unique
+  displayName  String
+  role         AccountRole    @default(USER)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  videos       Video[]
+  subscriptions Subscription[]
+  comments     Comment[]
+  likes        VideoLike[]
+}
+
+model Video {
+  id              String      @id @default(cuid())
+  creatorId       String
+  creator         User        @relation(fields: [creatorId], references: [id])
+  title           String
+  description     String      @default("")
+  visibility      String      @default("PUBLIC")
+  status          VideoStatus @default(DRAFT)
+  sourceKey       String?
+  hlsMasterKey    String?
+  thumbnailKey    String?
+  allowDownload   Boolean     @default(false)
+  durationSeconds Int?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  comments        Comment[]
+  likes           VideoLike[]
+  @@index([creatorId, createdAt])
+  @@index([status, visibility])
+}
+
+model Subscription {
+  id           String   @id @default(cuid())
+  subscriberId String
+  creatorId    String
+  subscriber   User     @relation(fields: [subscriberId], references: [id])
+  createdAt    DateTime @default(now())
+  @@unique([subscriberId, creatorId])
+  @@index([creatorId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
+  body      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  video     Video    @relation(fields: [videoId], references: [id])
+  @@index([videoId, createdAt])
+}
+
+model VideoLike {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  video     Video    @relation(fields: [videoId], references: [id])
+  @@unique([userId, videoId])
+}
