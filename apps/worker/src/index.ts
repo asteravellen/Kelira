@@ -15,7 +15,9 @@ import IORedis from "ioredis";
 const required=["S3_ENDPOINT","S3_BUCKET","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY","DATABASE_URL"];
 for(const key of required) if(!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 const bucket=process.env.S3_BUCKET!;
-const s3=new S3Client({region:process.env.S3_REGION??"auto",endpoint:process.env.S3_ENDPOINT,forcePathStyle:true,credentials:{accessKeyId:process.env.S3_ACCESS_KEY_ID!,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY!}});
+const credentials={accessKeyId:process.env.S3_ACCESS_KEY_ID!,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY!};
+const s3=new S3Client({region:process.env.S3_REGION??"auto",endpoint:process.env.S3_ENDPOINT,forcePathStyle:true,credentials});
+const publicS3=process.env.S3_PUBLIC_ENDPOINT?new S3Client({region:process.env.S3_REGION??"auto",endpoint:process.env.S3_PUBLIC_ENDPOINT,forcePathStyle:true,credentials}):s3;
 const prisma=new PrismaClient();
 const redis=new IORedis(process.env.REDIS_URL??"redis://localhost:6379",{maxRetriesPerRequest:null});
 const profiles=[{height:144,bandwidth:180000,video:"120k"},{height:240,bandwidth:350000,video:"250k"},{height:360,bandwidth:650000,video:"500k"},{height:480,bandwidth:1100000,video:"900k"},{height:720,bandwidth:2500000,video:"2200k"},{height:1080,bandwidth:5000000,video:"4500k"},{height:1440,bandwidth:9000000,video:"8000k"},{height:2160,bandwidth:18000000,video:"16000k"}];
@@ -44,11 +46,11 @@ async function processVideo(videoId:string,sourceKey:string){
    }
    let playlistText=await readFile(playlist,"utf8");
    const segmentNames=(await readdir(variantDir)).filter(x=>x.endsWith(".ts"));
-   for(const name of segmentNames){const url=await getSignedUrl(s3,new GetObjectCommand({Bucket:bucket,Key:`${variantKey}/${name}`}),{expiresIn:21600});playlistText=playlistText.replaceAll(name,url);}
+   for(const name of segmentNames){const url=await getSignedUrl(publicS3,new GetObjectCommand({Bucket:bucket,Key:`${variantKey}/${name}`}),{expiresIn:21600});playlistText=playlistText.replaceAll(name,url);}
    await writeFile(playlist,playlistText);
    const playlistKey=`${variantKey}/index.m3u8`;
    await uploadFile(playlistKey,playlist,"application/vnd.apple.mpegurl");
-   const playlistUrl=await getSignedUrl(s3,new GetObjectCommand({Bucket:bucket,Key:playlistKey}),{expiresIn:21600});
+   const playlistUrl=await getSignedUrl(publicS3,new GetObjectCommand({Bucket:bucket,Key:playlistKey}),{expiresIn:21600});
    const outHeight=profile.height;
    const outWidth=Math.min(meta.width,Math.round(meta.width*outHeight/meta.height/2)*2);
    masterLines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${profile.bandwidth},RESOLUTION=${outWidth}x${outHeight}`,playlistUrl);
