@@ -137,3 +137,5 @@ h1 { margin:7px 0 0; font-family:Manrope,sans-serif; font-size:30px; letter-spac
 .player-error { margin:10px 4px 0; color:#ffb8ac; font-size:13px; }
 .playback-loading { position:fixed; z-index:75; top:20px; left:50%; transform:translateX(-50%); padding:10px 15px; border-radius:12px; background:#17251f; color:white; font-size:12px; box-shadow:var(--shadow); }
 @media(max-width:760px) { .thumb-button { border-radius:12px; } .player-modal { padding:7px; border-radius:12px; } .player-modal video { max-height:calc(100vh - 45px); } .player-close { top:13px; right:13px; } }
+
+.player-title { padding:4px 48px 12px 5px; color:#f4f7f5; font-size:14px; font-weight:700; }
