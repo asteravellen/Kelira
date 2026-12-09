@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { Bell, Bookmark, Compass, Flame, Home, Library, ListVideo, LogIn, LogOut, Play, Plus, Search, ShieldCheck, UploadCloud, Video, X } from "lucide-react";
 
 type VideoItem = {
@@ -52,7 +53,7 @@ export default function HomePage() {
       if (!response.ok) throw new Error(`Video service returned ${response.status}`);
       const data = await response.json() as VideoItem[];
       setVideos(Array.isArray(data) ? data : []);
-    } catch (cause) {
+    } catch {
       setApiError(`Cannot connect to Kelira API at ${API}. Check NEXT_PUBLIC_API_URL and make sure the API is online.`);
     } finally { setLoading(false); }
   }, []);
