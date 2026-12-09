@@ -17,13 +17,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +43,7 @@ private fun KeliraAuthScreen() {
     var status by remember { mutableStateOf("Watch without an account. Sign in to create and interact.") }
     var busy by remember { mutableStateOf(false) }
     val client = remember { OkHttpClient() }
+    val scope = rememberCoroutineScope()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("kelira", style = MaterialTheme.typography.headlineLarge)
@@ -58,10 +60,32 @@ private fun KeliraAuthScreen() {
                 val endpoint = if (register) "v1/auth/register" else "v1/auth/login"
                 val payload = JSONObject().put("email", email).put("password", password)
                 if (register) payload.put("handle", handle).put("displayName", displayName)
-                val request = Request.Builder().url(BuildConfig.API_BASE_URL + endpoint).post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-                LaunchedEffect(request) { }
-            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Please wait…" else if (register) "Create account" else "Sign in") }
-            Button(onClick = { register = !register; status = "" }, modifier = Modifier.fillMaxWidth()) { Text(if (register) "I already have an account" else "Create a free account") }
+                val request = Request.Builder()
+                    .url(BuildConfig.API_BASE_URL + endpoint)
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            client.newCall(request).execute().use { response ->
+                                val body = response.body?.string().orEmpty()
+                                if (!response.isSuccessful) throw IllegalStateException(JSONObject(body).optString("error", "Request failed (HTTP " + response.code + ")"))
+                                JSONObject(body)
+                            }
+                        }
+                    }
+                    busy = false
+                    status = result.fold(
+                        onSuccess = { json -> "Signed in as @" + json.getJSONObject("user").optString("handle") },
+                        onFailure = { error -> error.message ?: "Could not connect to Kelira API" }
+                    )
+                }
+            }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text(if (busy) "Please wait…" else if (register) "Create account" else "Sign in")
+            }
+            Button(onClick = { register = !register; status = "" }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (register) "I already have an account" else "Create a free account")
+            }
             Text(status, style = MaterialTheme.typography.bodyMedium)
         }
     }
