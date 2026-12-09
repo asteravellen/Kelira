@@ -7,7 +7,6 @@ import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { PrismaClient } from "@prisma/client";
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
@@ -17,7 +16,6 @@ for(const key of required) if(!process.env[key]) throw new Error(`Missing requir
 const bucket=process.env.S3_BUCKET!;
 const credentials={accessKeyId:process.env.S3_ACCESS_KEY_ID!,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY!};
 const s3=new S3Client({region:process.env.S3_REGION??"auto",endpoint:process.env.S3_ENDPOINT,forcePathStyle:true,credentials});
-const publicS3=process.env.S3_PUBLIC_ENDPOINT?new S3Client({region:process.env.S3_REGION??"auto",endpoint:process.env.S3_PUBLIC_ENDPOINT,forcePathStyle:true,credentials}):s3;
 const prisma=new PrismaClient();
 const redis=new IORedis(process.env.REDIS_URL??"redis://localhost:6379",{maxRetriesPerRequest:null});
 const profiles=[{height:144,bandwidth:180000,video:"120k"},{height:240,bandwidth:350000,video:"250k"},{height:360,bandwidth:650000,video:"500k"},{height:480,bandwidth:1100000,video:"900k"},{height:720,bandwidth:2500000,video:"2200k"},{height:1080,bandwidth:5000000,video:"4500k"},{height:1440,bandwidth:9000000,video:"8000k"},{height:2160,bandwidth:18000000,video:"16000k"}];
@@ -50,10 +48,9 @@ async function processVideo(videoId:string,sourceKey:string){
    await writeFile(playlist,playlistText);
    const playlistKey=`${variantKey}/index.m3u8`;
    await uploadFile(playlistKey,playlist,"application/vnd.apple.mpegurl");
-   const playlistUrl=await getSignedUrl(publicS3,new GetObjectCommand({Bucket:bucket,Key:playlistKey}),{expiresIn:21600});
    const outHeight=profile.height;
    const outWidth=Math.min(meta.width,Math.round(meta.width*outHeight/meta.height/2)*2);
-   masterLines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${profile.bandwidth},RESOLUTION=${outWidth}x${outHeight}`,playlistUrl);
+   masterLines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${profile.bandwidth},RESOLUTION=${outWidth}x${outHeight}`,`${profile.height}p/index.m3u8`);
   }
   const master=join(outputRoot,"master.m3u8");await writeFile(master,masterLines.join("\n")+"\n");
   const thumb=join(dir,"thumbnail.jpg");await run("ffmpeg",["-y","-ss","1","-i",source,"-frames:v","1","-vf","scale=640:-2","-q:v","3",thumb]);
