@@ -1,0 +1,13 @@
+{
+  "name": "reelo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "dev": "npm run dev --workspace @reelo/web",
+    "build": "npm run build --workspace @reelo/web",
+    "start": "npm run start --workspace @reelo/web",
+    "lint": "npm run lint --workspace @reelo/web"
+  },
+  "engines": { "node": ">=20.9.0" }
+}
