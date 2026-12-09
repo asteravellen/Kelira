@@ -32,6 +32,8 @@ npm run start
 ```text
 apps/
   web/          Next.js web application
+
+docs/            Architecture and deployment notes
 `
 ```
 
