@@ -1,131 +1,164 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  Bell, Bookmark, Compass, Flame, Home, Library, ListVideo,
-  Mic2, Play, Plus, Search, Settings2, ShieldCheck, Sparkles,
-  Video, Radio, Clock3
-} from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Bell, Bookmark, Compass, Flame, Home, Library, ListVideo, LogIn, LogOut, Play, Plus, Search, ShieldCheck, UploadCloud, Video, X } from "lucide-react";
 
-const videos = [
-  { title: "A quiet journey through the Norwegian fjords", creator: "Northbound Studio", views: "1.2M views", age: "2 days ago", duration: "18:42", category: "Travel", image: "photo-1464822759023-fed622ff2c3b", avatar: "N" },
-  { title: "The art of making things slowly", creator: "Maya Creates", views: "842K views", age: "1 week ago", duration: "12:08", category: "Lifestyle", image: "photo-1441986300917-64674bd600d8", avatar: "M" },
-  { title: "Inside the world's most beautiful libraries", creator: "Open Pages", views: "628K views", age: "3 days ago", duration: "24:16", category: "Culture", image: "photo-1507842217343-583bb7270b66", avatar: "O" },
-  { title: "A cinematic walk through Kyoto at sunrise", creator: "Somewhere Else", views: "2.4M views", age: "5 days ago", duration: "09:31", category: "Travel", image: "photo-1493976040374-85c8e12f0c0e", avatar: "S" },
-  { title: "Building a tiny cabin in the forest", creator: "Field Notes", views: "391K views", age: "4 days ago", duration: "31:52", category: "Design", image: "photo-1449158743715-0a90ebb6d2d8", avatar: "F" },
-  { title: "How music changes the way we remember", creator: "The Curious Mind", views: "956K views", age: "1 day ago", duration: "16:03", category: "Education", image: "photo-1511379938547-c1f69419868d", avatar: "C" },
-  { title: "A weekend cooking over an open fire", creator: "Good Gatherings", views: "517K views", age: "6 days ago", duration: "14:27", category: "Food", image: "photo-1555939594-58d7cb561ad1", avatar: "G" },
-  { title: "The hidden geometry of great architecture", creator: "Form & Function", views: "1.1M views", age: "2 weeks ago", duration: "21:10", category: "Design", image: "photo-1511818966892-d7d671e672a2", avatar: "F" },
-  { title: "A slower morning: coffee, light, and focus", creator: "Studio Sunday", views: "274K views", age: "12 hours ago", duration: "08:44", category: "Lifestyle", image: "photo-1495474472287-4d71bcdd2085", avatar: "S" }
-];
-
+type VideoItem = {
+  id: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string | null;
+  durationSeconds: number | null;
+  creator: { handle: string; displayName: string };
+};
+type User = { id: string; email: string; handle: string; displayName: string; role: string };
+const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 const categories = ["For you", "Music", "Travel", "Gaming", "Education", "Lifestyle", "Design", "Food", "Culture"];
 
+function duration(seconds: number | null) {
+  if (!seconds) return "—";
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+function messageFrom(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+}
+
 export default function HomePage() {
-  const [activeCategory, setActiveCategory] = useState("For you");
+  const [videos, setVideos] = useState<VideoItem[]>([]);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("For you");
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState("");
+  const [authOpen, setAuthOpen] = useState(false);
+  const [registerMode, setRegisterMode] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const savedToken = window.localStorage.getItem("kelira_token");
+    const savedUser = window.localStorage.getItem("kelira_user");
+    if (savedToken && savedUser) {
+      try { setToken(savedToken); setUser(JSON.parse(savedUser) as User); }
+      catch { window.localStorage.removeItem("kelira_token"); window.localStorage.removeItem("kelira_user"); }
+    }
+  }, []);
+
+  async function loadVideos() {
+    setLoading(true);
+    setApiError("");
+    try {
+      const response = await fetch(`${API}/v1/videos`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`Video service returned ${response.status}`);
+      const data = await response.json() as VideoItem[];
+      setVideos(Array.isArray(data) ? data : []);
+    } catch (cause) {
+      setApiError(`Cannot connect to Kelira API at ${API}. Check NEXT_PUBLIC_API_URL and make sure the API is online.`);
+    } finally { setLoading(false); }
+  }
+  useEffect(() => { void loadVideos(); }, []);
+
   const filtered = useMemo(() => videos.filter((video) => {
-    const categoryMatch = activeCategory === "For you" || video.category === activeCategory;
-    const queryMatch = (video.title + " " + video.creator).toLowerCase().includes(query.toLowerCase());
-    return categoryMatch && queryMatch;
-  }), [activeCategory, query]);
+    const text = `${video.title} ${video.description} ${video.creator.displayName} ${video.creator.handle}`.toLowerCase();
+    return text.includes(query.toLowerCase());
+  }), [videos, query]);
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const form = new FormData(event.currentTarget);
+    const payload = registerMode
+      ? { email: String(form.get("email")), password: String(form.get("password")), handle: String(form.get("handle")), displayName: String(form.get("displayName")) }
+      : { email: String(form.get("email")), password: String(form.get("password")) };
+    try {
+      const response = await fetch(`${API}/v1/auth/${registerMode ? "register" : "login"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Authentication failed");
+      setToken(data.token); setUser(data.user);
+      window.localStorage.setItem("kelira_token", data.token);
+      window.localStorage.setItem("kelira_user", JSON.stringify(data.user));
+      setAuthOpen(false); setNotice(`Welcome, ${data.user.displayName}.`);
+    } catch (cause) { setError(messageFrom(cause)); }
+    finally { setBusy(false); }
+  }
+
+  async function becomeCreator() {
+    if (!token) { setAuthOpen(true); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`${API}/v1/auth/become-creator`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not activate creator account");
+      const nextUser = { ...user!, role: data.role };
+      setUser(nextUser); window.localStorage.setItem("kelira_user", JSON.stringify(nextUser));
+      setNotice("Creator tools are now enabled.");
+    } catch (cause) { setError(messageFrom(cause)); }
+    finally { setBusy(false); }
+  }
+
+  async function submitUpload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const form = new FormData(event.currentTarget);
+    const file = form.get("video") as File | null;
+    if (!file || !file.size) { setError("Choose a video file first."); setBusy(false); return; }
+    if (file.size > 5 * 1024 * 1024 * 1024) { setError("Maximum upload size is 5 GB."); setBusy(false); return; }
+    try {
+      const intentResponse = await fetch(`${API}/v1/videos/upload-intent`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: String(form.get("title")), description: String(form.get("description") || ""), contentType: file.type, allowDownload: false })
+      });
+      const intent = await intentResponse.json();
+      if (!intentResponse.ok) throw new Error(intent.error || "Could not start upload");
+      const putResponse = await fetch(intent.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+      if (!putResponse.ok) throw new Error(`Storage upload failed (${putResponse.status}). Check bucket CORS and upload URL configuration.`);
+      const completeResponse = await fetch(`${API}/v1/videos/${intent.videoId}/complete-upload`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const complete = await completeResponse.json();
+      if (!completeResponse.ok) throw new Error(complete.error || "Upload was received but could not be queued");
+      setUploadOpen(false); setNotice("Upload received. Your video is processing and will appear after transcoding.");
+    } catch (cause) { setError(messageFrom(cause)); }
+    finally { setBusy(false); }
+  }
+
+  function logout() {
+    window.localStorage.removeItem("kelira_token"); window.localStorage.removeItem("kelira_user");
+    setToken(""); setUser(null); setNotice("You have been signed out.");
+  }
 
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Kelira home">
-          <span className="brand-mark"><Play size={17} fill="currentColor" strokeWidth={0} /></span>
-          <span>kelira</span>
-        </a>
-        <label className="search-wrap">
-          <Search size={17} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search videos, creators..." aria-label="Search videos" />
-          <Mic2 size={17} />
-        </label>
-        <div className="top-actions">
-          <button className="icon-button hide-mobile" aria-label="Notifications"><Bell size={19} /></button>
-          <button className="icon-button hide-mobile" aria-label="Settings"><Settings2 size={19} /></button>
-          <div className="avatar">R</div>
-        </div>
+        <a className="brand" href="#" aria-label="Kelira home"><span className="brand-mark"><Play size={17} fill="currentColor" strokeWidth={0} /></span><span>kelira</span></a>
+        <label className="search-wrap"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search videos and creators..." aria-label="Search videos" /></label>
+        <div className="top-actions"><button className="icon-button hide-mobile" aria-label="Notifications"><Bell size={19} /></button>{user ? <button className="account-button" onClick={logout} title="Sign out"><span className="avatar">{user.displayName.slice(0,1).toUpperCase()}</span><LogOut size={16} /></button> : <button className="account-button" onClick={() => setAuthOpen(true)}><LogIn size={17} /> Sign in</button>}</div>
       </header>
-
       <div className="layout">
         <aside className="sidebar">
-          <div className="nav-label">DISCOVER</div>
-          <a className="nav-item active" href="#"><Home size={18} /> Home</a>
-          <a className="nav-item" href="#videos"><Compass size={18} /> Explore</a>
-          <a className="nav-item" href="#shorts"><Flame size={18} /> Shorts</a>
-          <a className="nav-item" href="#live"><Radio size={18} /> Live</a>
-          <div className="nav-label">YOUR SPACE</div>
-          <a className="nav-item" href="#library"><Library size={18} /> Library</a>
-          <a className="nav-item" href="#history"><Clock3 size={18} /> History</a>
-          <a className="nav-item" href="#saved"><Bookmark size={18} /> Saved videos</a>
-          <a className="nav-item" href="#playlists"><ListVideo size={18} /> Playlists</a>
-          <div className="nav-label">CREATE</div>
-          <a className="nav-item" href="#studio"><Video size={18} /> Creator Studio</a>
-          <a className="nav-item" href="#community"><Sparkles size={18} /> Community</a>
+          <div className="nav-label">DISCOVER</div><a className="nav-item active" href="#"><Home size={18} /> Home</a><a className="nav-item" href="#videos"><Compass size={18} /> Explore</a><a className="nav-item" href="#videos"><Flame size={18} /> Trending</a>
+          <div className="nav-label">YOUR SPACE</div><a className="nav-item" href="#videos"><Library size={18} /> Library</a><a className="nav-item" href="#videos"><Bookmark size={18} /> Saved videos</a><a className="nav-item" href="#videos"><ListVideo size={18} /> Playlists</a>
+          <div className="nav-label">CREATE</div><button className="nav-item nav-button" onClick={() => user?.role === "CREATOR" || user?.role === "ADMIN" ? setUploadOpen(true) : becomeCreator()}><Video size={18} /> Creator Studio</button>
           <div className="sidebar-note"><ShieldCheck size={17} style={{ verticalAlign: "middle", marginRight: 6 }} /> A calmer place for videos. No ads, no subscriptions — just creators and their work.</div>
         </aside>
-
         <main className="main">
-          <section className="welcome">
-            <div>
-              <div className="eyebrow">YOUR DAILY DISCOVERY</div>
-              <h1>Find something worth watching.</h1>
-              <p className="subheading">Fresh perspectives, thoughtful creators, and stories from everywhere.</p>
-            </div>
-            <button className="upload-button" onClick={() => alert("Creator uploads are coming in a later Kelira milestone.")}><Plus size={17} /> Upload</button>
-          </section>
-
-          <section className="hero">
-            <div className="hero-copy">
-              <span className="hero-tag">EDITOR&apos;S PICK · THIS WEEK</span>
-              <h2>Somewhere, the world is still wonderfully wild.</h2>
-              <p>Take a moment away from the noise. Explore landscapes, people, and stories that make the world feel a little bigger.</p>
-              <button className="play-feature" onClick={() => alert("Video playback will be connected when the streaming service is implemented.")}><Play size={15} fill="currentColor" /> Explore the story</button>
-            </div>
-          </section>
-
+          <section className="welcome"><div><div className="eyebrow">KELIRA VIDEO</div><h1>Find something worth watching.</h1><p className="subheading">Discover videos published by the Kelira creator community.</p></div><button className="upload-button" onClick={() => user?.role === "CREATOR" || user?.role === "ADMIN" ? setUploadOpen(true) : becomeCreator()}><Plus size={17} /> Upload</button></section>
+          {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
+          {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss"><X size={15} /></button></div>}
+          <section className="hero"><div className="hero-copy"><span className="hero-tag">MADE FOR DISCOVERY</span><h2>Stories worth your time.</h2><p>Explore real uploads from creators. No sample videos or pretend playback — the feed below is connected to Kelira&apos;s video API.</p></div></section>
           <section id="videos">
-            <div className="section-head">
-              <h2>Recommended for you</h2>
-              <a className="text-link" href="#videos">Explore all</a>
-            </div>
-            <div className="chips">
-              {categories.map((category) => <button key={category} onClick={() => setActiveCategory(category)} className={activeCategory === category ? "chip selected" : "chip"}>{category}</button>)}
-            </div>
-            <div className="section-head" style={{ marginTop: 22 }}>
-              <h2>{activeCategory === "For you" ? "Picked for your next break" : activeCategory}</h2>
-              <span className="text-link">{filtered.length} videos</span>
-            </div>
-            <div className="video-grid">
-              {filtered.map((video) => (
-                <article className="video-card" key={video.title}>
-                  <div className="thumb">
-                    <img src={`https://images.unsplash.com/${video.image}?auto=format&fit=crop&w=900&q=80`} alt="" />
-                    <span className="duration">{video.duration}</span>
-                  </div>
-                  <div className="video-info">
-                    <div className="creator-avatar">{video.avatar}</div>
-                    <div>
-                      <p className="video-title">{video.title}</p>
-                      <div className="video-meta">{video.creator}<br />{video.views} · {video.age}</div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-              {filtered.length === 0 && <p style={{ color: "var(--muted)", gridColumn: "1 / -1", padding: 20 }}>No videos match this search yet.</p>}
-            </div>
+            <div className="section-head"><h2>Explore videos</h2><button className="text-link refresh-button" onClick={() => void loadVideos()}>Refresh</button></div>
+            <div className="chips">{categories.map((item) => <button key={item} onClick={() => setCategory(item)} className={category === item ? "chip selected" : "chip"}>{item}</button>)}</div>
+            <div className="section-head" style={{ marginTop: 22 }}><h2>{category === "For you" ? "Latest uploads" : category}</h2><span className="text-link">{filtered.length} videos</span></div>
+            {apiError ? <div className="empty-state"><strong>Video service is not connected</strong><p>{apiError}</p><button className="secondary-button" onClick={() => void loadVideos()}>Try again</button></div> : loading ? <div className="empty-state">Loading videos from Kelira…</div> : filtered.length === 0 ? <div className="empty-state"><strong>No published videos yet</strong><p>When a creator uploads and processing finishes, their video will appear here.</p>{!user && <button className="secondary-button" onClick={() => setAuthOpen(true)}>Sign in</button>}</div> :
+              <div className="video-grid">{filtered.map((video) => <article className="video-card" key={video.id}><div className="thumb">{video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" /> : <div className="thumb-placeholder"><Play size={25} /></div>}<span className="duration">{duration(video.durationSeconds)}</span></div><div className="video-info"><div className="creator-avatar">{video.creator.displayName.slice(0,1).toUpperCase()}</div><div><p className="video-title">{video.title}</p><div className="video-meta">{video.creator.displayName} · @{video.creator.handle}</div></div></div></article>)}</div>}
           </section>
         </main>
       </div>
+      <nav className="bottom-nav"><a className="active" href="#"><Home size={19} />Home</a><a href="#videos"><Compass size={19} />Explore</a><a href="#videos"><Flame size={19} />Trending</a><a href="#videos"><Library size={19} />Library</a></nav>
 
-      <nav className="bottom-nav">
-        <a className="active" href="#"><Home size={19} />Home</a>
-        <a href="#videos"><Compass size={19} />Explore</a>
-        <a href="#shorts"><Flame size={19} />Shorts</a>
-        <a href="#library"><Library size={19} />Library</a>
-      </nav>
+      {authOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">WELCOME TO KELIRA</div><h2 id="auth-title">{registerMode ? "Create your account" : "Sign in"}</h2><p className="modal-description">Your account lets you follow creators and publish videos.</p><form onSubmit={submitAuth}>{registerMode && <><label>Display name<input name="displayName" required minLength={1} maxLength={60} /></label><label>Username<input name="handle" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" /></label></>}<label>Email<input name="email" type="email" required maxLength={254} /></label><label>Password<input name="password" type="password" required minLength={registerMode ? 10 : 1} maxLength={128} /></label><button className="primary-button" disabled={busy}>{busy ? "Please wait…" : registerMode ? "Create account" : "Sign in"}</button></form><button className="switch-mode" onClick={() => { setRegisterMode(!registerMode); setError(""); }}>{registerMode ? "Already have an account? Sign in" : "New to Kelira? Create account"}</button></section></div>}
+
+      {uploadOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setUploadOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="upload-title"><button className="modal-close" onClick={() => setUploadOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">CREATOR STUDIO</div><h2 id="upload-title">Upload a video</h2><p className="modal-description">MP4, QuickTime, or WebM · maximum 5 GB.</p><form onSubmit={submitUpload}><label>Video title<input name="title" required minLength={1} maxLength={120} /></label><label>Description<textarea name="description" maxLength={5000} rows={3} /></label><label className="file-picker"><UploadCloud size={20} /> Choose video file<input name="video" type="file" accept="video/mp4,video/quicktime,video/webm" required /></label><button className="primary-button" disabled={busy}>{busy ? "Uploading video…" : "Upload and process"}</button></form></section></div>}
     </div>
   );
 }
