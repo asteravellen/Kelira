@@ -9,16 +9,14 @@ A video platform being built for web and Android, with viewer features and creat
 - Offline downloads and MP4 export only when creator permissions and applicable rights allow them.
 
 ## Repository status
-The web experience currently contains a UI prototype. A real backend foundation has now been added: Fastify API, Prisma schema, PostgreSQL, JWT registration/login, creator-role activation, S3-compatible signed upload intents, Redis/BullMQ worker scaffold, and local Docker dependencies. The media worker intentionally does not process or publish video yet. Live, Shorts feed, full creator studio, Android Gradle app, HLS/FFmpeg pipeline, and download delivery remain future implementation work.
+The web experience is still a UI prototype. The backend now includes Fastify API, Prisma/PostgreSQL schema and migration, JWT registration/login, creator-role activation, signed S3-compatible upload intents, upload-completion verification, Redis/BullMQ job handoff, and an FFmpeg worker that creates HLS renditions up to the source resolution. The worker and API can run locally through Docker Compose with MinIO. Live, Shorts feed, full Creator Studio, Android Gradle app, download delivery, and web-to-API UI integration remain future work.
 
 ## Local setup
 1. Copy `.env.example` to `.env` and replace all placeholder credentials.
-2. Start PostgreSQL and Redis: `docker compose up -d`.
-3. Install: `npm install`.
-4. Generate Prisma: `npm run db:generate --workspace @kelira/api`.
-5. Create/apply the initial database migration: `npx prisma migrate dev --schema apps/api/prisma/schema.prisma --name init`.
-6. Start API: `npm run dev:api`.
-7. Start web separately: `npm run dev`.
+2. Start PostgreSQL, Redis, MinIO, API, and the FFmpeg worker: `docker compose up -d --build`. The API container applies the checked-in Prisma migration on startup.
+3. Install web dependencies: `npm install`.
+4. Start the web app: `npm run dev`.
+5. Open MinIO Console at http://localhost:9001 (local credentials: minioadmin / minioadmin).
 
 API defaults to http://localhost:4000. Health check: `GET /health`.
 
