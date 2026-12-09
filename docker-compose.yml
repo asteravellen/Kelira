@@ -69,6 +69,7 @@ services:
       DATABASE_URL: postgresql://kelira:kelira_local_only@postgres:5432/kelira
       REDIS_URL: redis://redis:6379
       S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
       S3_REGION: us-east-1
       S3_BUCKET: kelira-media
       S3_ACCESS_KEY_ID: minioadmin
