@@ -1,0 +1,19 @@
+# Kelira media pipeline
+
+The worker downloads a completed source object from private S3-compatible storage, probes its video dimensions/duration with ffprobe, then creates every rendition at or below the source height from 144p, 240p, 360p, 480p, 720p, 1080p, 1440p, and 2160p. It generates HLS VOD variant playlists and MPEG-TS segments, uploads them, rewrites segment/variant references to short-lived signed URLs, creates a master playlist and thumbnail, then marks the video READY.
+
+## Run the worker
+- Build the worker image with `docker build -f apps/worker/Dockerfile -t kelira-worker .` from repository root.
+- Run it with `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY` configured.
+- Keep the source bucket private. The worker and API need object read/write permissions.
+
+## Upload lifecycle
+1. Authenticated creator requests `POST /v1/videos/upload-intent`.
+2. Client PUTs the file to the returned signed URL.
+3. Client calls `POST /v1/videos/:id/complete-upload`.
+4. API verifies the object exists and enqueues a BullMQ job.
+5. Worker probes, transcodes, stores renditions, and changes status to READY (or FAILED on error).
+6. Public ready video can request `GET /v1/videos/:id/playback` for a signed master-playlist URL.
+
+## Important limits
+The current implementation uses one signed URL per upload (up to 5 GB) and MPEG-TS HLS. Segment and variant playlist URLs expire after six hours; the playback URL has the same expiry. A production app should refresh playback manifests and use a CDN/tokenized delivery layer. The current worker is a first working pipeline, not a high-scale transcoding service. It needs a sandboxed FFmpeg runtime, upload quotas, file type/content validation, malware scanning, job retry policy, cleanup policy, metrics, and cost controls before public launch.
