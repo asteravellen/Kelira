@@ -1,1 +1,26 @@
-{"name":"kelira","version":"0.2.0","private":true,"workspaces":["apps/web","apps/api","apps/worker"],"scripts":{"dev":"npm run dev --workspace @kelira/web","dev:api":"npm run dev --workspace @kelira/api","dev:worker":"npm run dev --workspace @kelira/worker","build":"npm run build --workspace @kelira/web && npm run build --workspace @kelira/api && npm run build --workspace @kelira/worker","start":"npm run start --workspace @kelira/web","lint":"npm run lint --workspace @kelira/web"},"engines":{"node":">=20.9.0"}}
+{
+  "name": "kelira",
+  "version": "0.2.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "apps/worker"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @kelira/web",
+    "dev:api": "npm run dev --workspace @kelira/api",
+    "dev:worker": "npm run dev --workspace @kelira/worker",
+    "db:generate": "npm run db:generate --workspace @kelira/api",
+    "db:migrate": "npm run db:migrate --workspace @kelira/api",
+    "build": "npm run build --workspace @kelira/web && npm run build --workspace @kelira/api && npm run build --workspace @kelira/worker",
+    "build:web": "npm run build --workspace @kelira/web",
+    "build:api": "npm run build --workspace @kelira/api",
+    "build:worker": "npm run build --workspace @kelira/worker",
+    "start": "npm run start --workspace @kelira/web",
+    "lint": "npm run lint --workspace @kelira/web"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}
