@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, basename } from "node:path";
@@ -42,10 +42,6 @@ async function processVideo(videoId:string,sourceKey:string){
    for(const file of await readdir(variantDir)){
     if(file.endsWith(".ts"))await uploadFile(`${variantKey}/${file}`,join(variantDir,file),"video/mp2t");
    }
-   let playlistText=await readFile(playlist,"utf8");
-   const segmentNames=(await readdir(variantDir)).filter(x=>x.endsWith(".ts"));
-   for(const name of segmentNames){const url=await getSignedUrl(publicS3,new GetObjectCommand({Bucket:bucket,Key:`${variantKey}/${name}`}),{expiresIn:21600});playlistText=playlistText.replaceAll(name,url);}
-   await writeFile(playlist,playlistText);
    const playlistKey=`${variantKey}/index.m3u8`;
    await uploadFile(playlistKey,playlist,"application/vnd.apple.mpegurl");
    const outHeight=profile.height;
