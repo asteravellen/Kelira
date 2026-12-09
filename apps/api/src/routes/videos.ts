@@ -39,7 +39,7 @@ export async function videoRoutes(app:FastifyInstance){
    const segment=line.trim();
    if(!segment||segment.startsWith("#"))return line;
    if(!/^\d{5}\.ts$/.test(segment))return "";
-   return getSignedUrl(publicS3,new GetObjectCommand({Bucket:env.S3_BUCKET,Key:`processed/${video.id}/${params.rendition}/${segment}`}),{expiresIn:3600});
+   return getSignedUrl(publicS3,new GetObjectCommand({Bucket:env.S3_BUCKET,Key:`processed/${video.id}/${params.rendition}/${segment}`}),{expiresIn:604800});
   }));
   return reply.header("content-type","application/vnd.apple.mpegurl").header("cache-control","no-store").send(lines.join("\n"));
  });
