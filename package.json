@@ -1,13 +1,1 @@
-{
-  "name": "reelo",
-  "version": "0.1.0",
-  "private": true,
-  "workspaces": ["apps/web"],
-  "scripts": {
-    "dev": "npm run dev --workspace @reelo/web",
-    "build": "npm run build --workspace @reelo/web",
-    "start": "npm run start --workspace @reelo/web",
-    "lint": "npm run lint --workspace @reelo/web"
-  },
-  "engines": { "node": ">=20.9.0" }
-}
+{"name":"kelira","version":"0.2.0","private":true,"workspaces":["apps/web","apps/api","apps/worker"],"scripts":{"dev":"npm run dev --workspace @kelira/web","dev:api":"npm run dev --workspace @kelira/api","dev:worker":"npm run dev --workspace @kelira/worker","build":"npm run build --workspace @kelira/web && npm run build --workspace @kelira/api && npm run build --workspace @kelira/worker","start":"npm run start --workspace @kelira/web","lint":"npm run lint --workspace @kelira/web"},"engines":{"node":">=20.9.0"}}
