@@ -13,7 +13,7 @@ type VideoItem = {
   creator: { handle: string; displayName: string };
 };
 type User = { id: string; email: string; handle: string; displayName: string; role: string };
-const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
 function duration(seconds: number | null) {
   if (!seconds) return "—";
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -84,6 +84,7 @@ export default function HomePage() {
 
   const loadVideos = useCallback(async () => {
     setLoading(true);
+    if (!API) { setApiError("Kelira API URL is not configured. Set NEXT_PUBLIC_API_URL in the web deployment settings."); setLoading(false); return; }
     setApiError("");
     try {
       const response = await fetch(`${API}/v1/videos`, { cache: "no-store" });
@@ -102,6 +103,7 @@ export default function HomePage() {
   }), [videos, query]);
 
   async function openVideo(video: VideoItem) {
+    if (!API) { setError("Kelira API URL is not configured for this deployment."); return; }
     setPlaybackLoading(true); setError("");
     try {
       const response = await fetch(`${API}/v1/videos/${video.id}/playback`);
@@ -114,7 +116,8 @@ export default function HomePage() {
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    event.preventDefault();
+    if (!API) { setError("Kelira API URL is not configured for this deployment."); return; } setBusy(true); setError(""); setNotice("");
     const form = new FormData(event.currentTarget);
     const payload = registerMode
       ? { email: String(form.get("email")), password: String(form.get("password")), handle: String(form.get("handle")), displayName: String(form.get("displayName")) }
@@ -132,6 +135,7 @@ export default function HomePage() {
   }
 
   async function becomeCreator() {
+    if (!API) { setError("Kelira API URL is not configured for this deployment."); return; }
     if (!token) { setAuthOpen(true); return; }
     setBusy(true); setError("");
     try {
@@ -146,7 +150,8 @@ export default function HomePage() {
   }
 
   async function submitUpload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    event.preventDefault();
+    if (!API) { setError("Kelira API URL is not configured for this deployment."); return; } setBusy(true); setError(""); setNotice("");
     const form = new FormData(event.currentTarget);
     const file = form.get("video") as File | null;
     if (!file || !file.size) { setError("Choose a video file first."); setBusy(false); return; }
