@@ -48,7 +48,7 @@ function VideoPlayer({ src, title, onClose }: { src: string; title: string; onCl
     return () => { disposed = true; destroy?.(); video.pause(); video.removeAttribute("src"); video.load(); };
   }, [src]);
   return <div className="modal-backdrop player-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="player-modal" role="dialog" aria-modal="true" aria-label="Video player">
+    <section className="player-modal" role="dialog" aria-modal="true" aria-label={title}><div className="player-title">{title}</div>
       <button className="modal-close player-close" onClick={onClose} aria-label="Close player"><X size={19} /></button>
       <video ref={videoRef} controls autoPlay playsInline />
       {playerError && <p className="player-error">{playerError}</p>}
