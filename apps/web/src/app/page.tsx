@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  Bell, Bookmark, Compass, Flame, Home, Library, ListVideo, Menu,
+  Bell, Bookmark, Compass, Flame, Home, Library, ListVideo,
   Mic2, Play, Plus, Search, Settings2, ShieldCheck, Sparkles,
   Video, Radio, Clock3
 } from "lucide-react";
@@ -33,9 +33,9 @@ export default function HomePage() {
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Reelo home">
+        <a className="brand" href="#" aria-label="Kelira home">
           <span className="brand-mark"><Play size={17} fill="currentColor" strokeWidth={0} /></span>
-          <span>reelo</span>
+          <span>kelira</span>
         </a>
         <label className="search-wrap">
           <Search size={17} />
@@ -74,7 +74,7 @@ export default function HomePage() {
               <h1>Find something worth watching.</h1>
               <p className="subheading">Fresh perspectives, thoughtful creators, and stories from everywhere.</p>
             </div>
-            <button className="upload-button" onClick={() => alert("Creator uploads are coming in a later Reelo milestone.")}><Plus size={17} /> Upload</button>
+            <button className="upload-button" onClick={() => alert("Creator uploads are coming in a later Kelira milestone.")}><Plus size={17} /> Upload</button>
           </section>
 
           <section className="hero">
