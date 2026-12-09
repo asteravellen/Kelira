@@ -9,4 +9,4 @@ COPY apps/api ./apps/api
 RUN npx prisma generate --schema apps/api/prisma/schema.prisma
 RUN npm run build --workspace @kelira/api
 ENV NODE_ENV=production
-CMD ["npm","run","start","--workspace","@kelira/api"]
+CMD ["sh","-c","npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && npm run start --workspace @kelira/api"]
