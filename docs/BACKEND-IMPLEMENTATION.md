@@ -9,11 +9,12 @@
 
 ## Local setup
 1. Copy `.env.example` to `.env` and fill secrets and an S3-compatible endpoint/bucket.
-2. Start dependencies: `docker compose up -d`.
-3. Install dependencies: `npm install`.
-4. Generate Prisma client: `npm run db:generate --workspace @kelira/api`.
-5. Apply migrations in development: `npm run db:migrate --workspace @kelira/api` (create the initial migration with Prisma migrate dev first).
-6. Run API: `npm run dev --workspace @kelira/api`.
+2. Start PostgreSQL, Redis, MinIO, API, and FFmpeg worker: `docker compose up -d --build`.
+3. API container applies the initial Prisma migration automatically.
+4. Install web dependencies: `npm install`.
+5. Run web: `npm run dev`.
+
+For API-only local development, run `npm run db:generate --workspace @kelira/api` and `npm run dev:api` after starting PostgreSQL, Redis, and MinIO.
 
 ## API routes currently implemented
 - `GET /health`
