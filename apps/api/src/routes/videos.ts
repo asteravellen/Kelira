@@ -20,10 +20,10 @@ export async function videoRoutes(app:FastifyInstance){
   const object=await s3.send(new GetObjectCommand({Bucket:env.S3_BUCKET,Key:video.hlsMasterKey}));
   const playlist=await object.Body?.transformToString();
   if(!playlist)return reply.code(404).send({error:"HLS playlist is missing"});
-  const rewritten=playlist.split(/\\r?\\n/).map(line=>{
-   const match=line.trim().match(/^(144|240|360|480|720|1080|1440|2160)p\\/index\\.m3u8$/);
+  const rewritten=playlist.split(/\r?\n/).map(line=>{
+   const match=line.trim().match(/^(144|240|360|480|720|1080|1440|2160)p\/index\.m3u8$/);
    return match? `/v1/videos/${video.id}/hls/${match[1]}p/index.m3u8`:line;
-  }).join("\\n");
+  }).join("\n");
   return reply.header("content-type","application/vnd.apple.mpegurl").header("cache-control","no-store").send(rewritten);
  });
  app.get("/:id/hls/:rendition/index.m3u8",async(req,reply)=>{
@@ -35,13 +35,13 @@ export async function videoRoutes(app:FastifyInstance){
   let playlist:string;
   try{const object=await s3.send(new GetObjectCommand({Bucket:env.S3_BUCKET,Key:key}));playlist=await object.Body?.transformToString()??"";}catch{return reply.code(404).send({error:"HLS rendition is missing"});}
   if(!playlist)return reply.code(404).send({error:"HLS rendition is empty"});
-  const lines=await Promise.all(playlist.split(/\\r?\\n/).map(async line=>{
+  const lines=await Promise.all(playlist.split(/\r?\n/).map(async line=>{
    const segment=line.trim();
    if(!segment||segment.startsWith("#"))return line;
-   if(!/^\\d{5}\\.ts$/.test(segment))return "";
+   if(!/^\d{5}\.ts$/.test(segment))return "";
    return getSignedUrl(publicS3,new GetObjectCommand({Bucket:env.S3_BUCKET,Key:`processed/${video.id}/${params.rendition}/${segment}`}),{expiresIn:3600});
   }));
-  return reply.header("content-type","application/vnd.apple.mpegurl").header("cache-control","no-store").send(lines.join("\\n"));
+  return reply.header("content-type","application/vnd.apple.mpegurl").header("cache-control","no-store").send(lines.join("\n"));
  });
  app.get("/:id/playback",async(req,reply)=>{const video=await prisma.video.findFirst({where:{id:(req.params as {id:string}).id,status:"READY",visibility:"PUBLIC"}});if(!video?.hlsMasterKey)return reply.code(404).send({error:"Video is not available"});return {videoId:video.id,playbackUrl:`/v1/videos/${video.id}/hls/master.m3u8`,expiresIn:null};});
  app.get("/",async()=>{const items=await prisma.video.findMany({where:{status:"READY",visibility:"PUBLIC"},select:{id:true,title:true,description:true,thumbnailKey:true,durationSeconds:true,createdAt:true,creator:{select:{handle:true,displayName:true}}},orderBy:{createdAt:"desc"},take:30});return Promise.all(items.map(async video=>({id:video.id,title:video.title,description:video.description,thumbnailUrl:video.thumbnailKey?await getSignedUrl(publicS3,new GetObjectCommand({Bucket:env.S3_BUCKET,Key:video.thumbnailKey}),{expiresIn:3600}):null,durationSeconds:video.durationSeconds,createdAt:video.createdAt,creator:video.creator})));});
