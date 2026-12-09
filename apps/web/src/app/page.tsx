@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Bell, Bookmark, Compass, Flame, Home, Library, ListVideo, LogIn, LogOut, Play, Plus, Search, ShieldCheck, UploadCloud, Video, X } from "lucide-react";
 
@@ -22,6 +22,40 @@ function messageFrom(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
 
+function VideoPlayer({ src, onClose }: { src: string; onClose: () => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playerError, setPlayerError] = useState("");
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    let disposed = false;
+    let destroy: (() => void) | undefined;
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = src;
+    } else {
+      void import("hls.js").then(({ default: Hls }) => {
+        if (disposed) return;
+        if (!Hls.isSupported()) { setPlayerError("This browser cannot play HLS video."); return; }
+        const hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+        destroy = () => hls.destroy();
+        hls.loadSource(src);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) setPlayerError("Playback failed. The video may be unavailable or its stream has an error.");
+        });
+      }).catch(() => setPlayerError("The video player could not be loaded."));
+    }
+    return () => { disposed = true; destroy?.(); video.pause(); video.removeAttribute("src"); video.load(); };
+  }, [src]);
+  return <div className="modal-backdrop player-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="player-modal" role="dialog" aria-modal="true" aria-label="Video player">
+      <button className="modal-close player-close" onClick={onClose} aria-label="Close player"><X size={19} /></button>
+      <video ref={videoRef} controls autoPlay playsInline />
+      {playerError && <p className="player-error">{playerError}</p>}
+    </section>
+  </div>;
+}
+
 export default function HomePage() {
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [query, setQuery] = useState("");
@@ -35,6 +69,9 @@ export default function HomePage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [selectedVideo, setSelectedVideo] = useState<VideoItem | null>(null);
+  const [playbackUrl, setPlaybackUrl] = useState("");
+  const [playbackLoading, setPlaybackLoading] = useState(false);
 
   useEffect(() => {
     const savedToken = window.localStorage.getItem("kelira_token");
@@ -63,6 +100,18 @@ export default function HomePage() {
     const text = `${video.title} ${video.description} ${video.creator.displayName} ${video.creator.handle}`.toLowerCase();
     return text.includes(query.toLowerCase());
   }), [videos, query]);
+
+  async function openVideo(video: VideoItem) {
+    setPlaybackLoading(true); setError("");
+    try {
+      const response = await fetch(`${API}/v1/videos/${video.id}/playback`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Playback is unavailable");
+      setSelectedVideo(video);
+      setPlaybackUrl(data.playbackUrl.startsWith("http") ? data.playbackUrl : `${API}${data.playbackUrl}`);
+    } catch (cause) { setError(messageFrom(cause)); }
+    finally { setPlaybackLoading(false); }
+  }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -147,11 +196,14 @@ export default function HomePage() {
             <div className="section-head"><h2>Explore videos</h2><button className="text-link refresh-button" onClick={() => void loadVideos()}>Refresh</button></div>
             <div className="section-head" style={{ marginTop: 22 }}><h2>Latest uploads</h2><span className="text-link">{filtered.length} videos</span></div>
             {apiError ? <div className="empty-state"><strong>Video service is not connected</strong><p>{apiError}</p><button className="secondary-button" onClick={() => void loadVideos()}>Try again</button></div> : loading ? <div className="empty-state">Loading videos from Kelira…</div> : filtered.length === 0 ? <div className="empty-state"><strong>No published videos yet</strong><p>When a creator uploads and processing finishes, their video will appear here.</p>{!user && <button className="secondary-button" onClick={() => setAuthOpen(true)}>Sign in</button>}</div> :
-              <div className="video-grid">{filtered.map((video) => <article className="video-card" key={video.id}><div className="thumb">{video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" /> : <div className="thumb-placeholder"><Play size={25} /></div>}<span className="duration">{duration(video.durationSeconds)}</span></div><div className="video-info"><div className="creator-avatar">{video.creator.displayName.slice(0,1).toUpperCase()}</div><div><p className="video-title">{video.title}</p><div className="video-meta">{video.creator.displayName} · @{video.creator.handle}</div></div></div></article>)}</div>}
+              <div className="video-grid">{filtered.map((video) => <article className="video-card" key={video.id}><button className="thumb-button" onClick={() => void openVideo(video)} aria-label={`Play ${video.title}`}><div className="thumb">{video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" /> : <div className="thumb-placeholder"><Play size={25} /></div>}<span className="duration">{duration(video.durationSeconds)}</span><span className="thumb-play"><Play size={21} fill="currentColor" /></span></div></button><div className="video-info"><div className="creator-avatar">{video.creator.displayName.slice(0,1).toUpperCase()}</div><div><p className="video-title">{video.title}</p><div className="video-meta">{video.creator.displayName} · @{video.creator.handle}</div></div></div></article>)}</div>}
           </section>
         </main>
       </div>
       <nav className="bottom-nav"><a className="active" href="#"><Home size={19} />Home</a><a href="#videos"><Compass size={19} />Explore</a><a href="#videos"><Flame size={19} />Trending</a><a href="#videos"><Library size={19} />Library</a></nav>
+
+      {selectedVideo && playbackUrl && <VideoPlayer src={playbackUrl} onClose={() => { setSelectedVideo(null); setPlaybackUrl(""); }} />}
+      {playbackLoading && <div className="playback-loading">Preparing video…</div>}
 
       {authOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">WELCOME TO KELIRA</div><h2 id="auth-title">{registerMode ? "Create your account" : "Sign in"}</h2><p className="modal-description">Your account lets you follow creators and publish videos.</p><form onSubmit={submitAuth}>{registerMode && <><label>Display name<input name="displayName" required minLength={1} maxLength={60} /></label><label>Username<input name="handle" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" /></label></>}<label>Email<input name="email" type="email" required maxLength={254} /></label><label>Password<input name="password" type="password" required minLength={registerMode ? 10 : 1} maxLength={128} /></label><button className="primary-button" disabled={busy}>{busy ? "Please wait…" : registerMode ? "Create account" : "Sign in"}</button></form><button className="switch-mode" onClick={() => { setRegisterMode(!registerMode); setError(""); }}>{registerMode ? "Already have an account? Sign in" : "New to Kelira? Create account"}</button></section></div>}
 
