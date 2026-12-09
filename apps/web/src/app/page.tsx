@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import {
   Bell, Bookmark, Compass, Flame, Home, Library, ListVideo, Menu,
   Mic2, Play, Plus, Search, Settings2, ShieldCheck, Sparkles,
-  Subtitles, ThumbsUp, Video, Radio, Clock3
+  Video, Radio, Clock3
 } from "lucide-react";
 
 const videos = [
@@ -99,7 +99,7 @@ export default function HomePage() {
               <span className="text-link">{filtered.length} videos</span>
             </div>
             <div className="video-grid">
-              {filtered.map((video, index) => (
+              {filtered.map((video) => (
                 <article className="video-card" key={video.title}>
                   <div className="thumb">
                     <img src={`https://images.unsplash.com/${video.image}?auto=format&fit=crop&w=900&q=80`} alt="" />
