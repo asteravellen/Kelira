@@ -22,7 +22,7 @@ function messageFrom(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
 
-function VideoPlayer({ src, onClose }: { src: string; onClose: () => void }) {
+function VideoPlayer({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playerError, setPlayerError] = useState("");
   useEffect(() => {
@@ -202,7 +202,7 @@ export default function HomePage() {
       </div>
       <nav className="bottom-nav"><a className="active" href="#"><Home size={19} />Home</a><a href="#videos"><Compass size={19} />Explore</a><a href="#videos"><Flame size={19} />Trending</a><a href="#videos"><Library size={19} />Library</a></nav>
 
-      {selectedVideo && playbackUrl && <VideoPlayer src={playbackUrl} onClose={() => { setSelectedVideo(null); setPlaybackUrl(""); }} />}
+      {selectedVideo && playbackUrl && <VideoPlayer src={playbackUrl} title={selectedVideo.title} onClose={() => { setSelectedVideo(null); setPlaybackUrl(""); }} />}
       {playbackLoading && <div className="playback-loading">Preparing video…</div>}
 
       {authOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">WELCOME TO KELIRA</div><h2 id="auth-title">{registerMode ? "Create your account" : "Sign in"}</h2><p className="modal-description">Your account lets you follow creators and publish videos.</p><form onSubmit={submitAuth}>{registerMode && <><label>Display name<input name="displayName" required minLength={1} maxLength={60} /></label><label>Username<input name="handle" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" /></label></>}<label>Email<input name="email" type="email" required maxLength={254} /></label><label>Password<input name="password" type="password" required minLength={registerMode ? 10 : 1} maxLength={128} /></label><button className="primary-button" disabled={busy}>{busy ? "Please wait…" : registerMode ? "Create account" : "Sign in"}</button></form><button className="switch-mode" onClick={() => { setRegisterMode(!registerMode); setError(""); }}>{registerMode ? "Already have an account? Sign in" : "New to Kelira? Create account"}</button></section></div>}
