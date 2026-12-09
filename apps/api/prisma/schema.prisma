@@ -31,7 +31,8 @@ model User {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   videos       Video[]
-  subscriptions Subscription[]
+  subscriptions Subscription[] @relation("SubscriberSubscriptions")
+  creatorSubscribers Subscription[] @relation("CreatorSubscriptions")
   comments     Comment[]
   likes        VideoLike[]
 }
@@ -61,7 +62,8 @@ model Subscription {
   id           String   @id @default(cuid())
   subscriberId String
   creatorId    String
-  subscriber   User     @relation(fields: [subscriberId], references: [id])
+  subscriber   User     @relation("SubscriberSubscriptions", fields: [subscriberId], references: [id])
+  creator      User     @relation("CreatorSubscriptions", fields: [creatorId], references: [id])
   createdAt    DateTime @default(now())
   @@unique([subscriberId, creatorId])
   @@index([creatorId])
