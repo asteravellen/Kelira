@@ -13,7 +13,7 @@ The worker downloads a completed source object from private S3-compatible storag
 3. Client calls `POST /v1/videos/:id/complete-upload`.
 4. API verifies the object exists and enqueues a BullMQ job.
 5. Worker probes, transcodes, stores renditions, and changes status to READY (or FAILED on error).
-6. Public ready video can request `GET /v1/videos/:id/playback` for a signed master-playlist URL.
+6. Public ready video can request `GET /v1/videos/:id/playback` for an API-served master-playlist path. The API rewrites rendition playlists and signs each media segment URL for seven days when the rendition playlist is requested.
 
 ## Important limits
 The current implementation uses one signed URL per upload (up to 5 GB) and MPEG-TS HLS. Signed segment URLs expire after seven days (the S3 SigV4 maximum); the playback URL is served by the API and does not expire. A production app should refresh playback manifests and use a CDN/tokenized delivery layer. The current worker is a first working pipeline, not a high-scale transcoding service. It needs a sandboxed FFmpeg runtime, upload quotas, file type/content validation, malware scanning, job retry policy, cleanup policy, metrics, and cost controls before public launch.
