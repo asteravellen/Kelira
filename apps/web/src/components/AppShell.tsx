@@ -57,6 +57,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [pendingUploadId, setPendingUploadId] = useState("");
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
@@ -165,8 +166,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
       if (!putResponse.ok) throw new Error(`Storage upload failed (${putResponse.status}). Check bucket CORS and upload URL configuration.`);
       const completeResponse = await fetch(`${API}/v1/videos/${intent.videoId}/complete-upload`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       const complete = await completeResponse.json();
-      if (!completeResponse.ok) throw new Error(complete.error || "Upload was received but could not be queued");
-      setUploadOpen(false); setNotice("Upload received. Your video is processing and will appear after transcoding.");
+      if (!completeResponse.ok) { if (completeResponse.status === 503) setPendingUploadId(intent.videoId); throw new Error(complete.error || "Upload was received but could not be queued"); }
+      setPendingUploadId(""); setUploadOpen(false); setNotice("Upload received. Your video is processing and will appear after transcoding.");
+    } catch (cause) { setError(messageFrom(cause)); }
+    finally { setBusy(false); }
+  }
+
+  async function retryProcessing() {
+    if (!API || !token || !pendingUploadId) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`${API}/v1/videos/${pendingUploadId}/complete-upload`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not retry video processing.");
+      setPendingUploadId(""); setUploadOpen(false); setNotice("Processing has been queued. Your video will appear after transcoding.");
     } catch (cause) { setError(messageFrom(cause)); }
     finally { setBusy(false); }
   }
@@ -226,7 +239,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         {authOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">WELCOME TO KELIRA</div><h2 id="auth-title">{registerMode ? "Create your account" : "Sign in"}</h2><p className="modal-description">Your account lets you publish videos.</p><form onSubmit={submitAuth}>{registerMode && <><label>Display name<input name="displayName" required minLength={1} maxLength={60} /></label><label>Username<input name="handle" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" /></label></>}<label>Email<input name="email" type="email" required maxLength={254} /></label><label>Password<input name="password" type="password" required minLength={registerMode ? 10 : 1} maxLength={128} /></label><button className="primary-button" disabled={busy}>{busy ? "Please wait…" : registerMode ? "Create account" : "Sign in"}</button></form><button className="switch-mode" onClick={() => { setRegisterMode(!registerMode); setError(""); }}>{registerMode ? "Already have an account? Sign in" : "New to Kelira? Create account"}</button></section></div>}
 
-        {uploadOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setUploadOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="upload-title"><button className="modal-close" onClick={() => setUploadOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">CREATOR STUDIO</div><h2 id="upload-title">Upload a video</h2><p className="modal-description">MP4, QuickTime, or WebM · maximum 5 GB.</p><form onSubmit={submitUpload}><label>Video title<input name="title" required minLength={1} maxLength={120} /></label><label>Description<textarea name="description" maxLength={5000} rows={3} /></label><label className="file-picker"><UploadCloud size={20} /> Choose video file<input name="video" type="file" accept="video/mp4,video/quicktime,video/webm" required /></label><button className="primary-button" disabled={busy}>{busy ? "Uploading video…" : "Upload and process"}</button></form></section></div>}
+        {uploadOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setUploadOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="upload-title"><button className="modal-close" onClick={() => setUploadOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">CREATOR STUDIO</div><h2 id="upload-title">Upload a video</h2><p className="modal-description">MP4, QuickTime, or WebM · maximum 5 GB.</p><form onSubmit={submitUpload}><label>Video title<input name="title" required minLength={1} maxLength={120} /></label><label>Description<textarea name="description" maxLength={5000} rows={3} /></label><label className="file-picker"><UploadCloud size={20} /> Choose video file<input name="video" type="file" accept="video/mp4,video/quicktime,video/webm" required /></label><button className="primary-button" disabled={busy}>{busy ? "Uploading video…" : "Upload and process"}</button>{pendingUploadId && <button className="secondary-button" type="button" disabled={busy} onClick={() => void retryProcessing()}>{busy ? "Retrying…" : "Retry processing existing upload"}</button>}</form></section></div>}
 
         {accountOpen && user && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAccountOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="account-title"><button className="modal-close" onClick={() => setAccountOpen(false)} aria-label="Close"><X size={19} /></button><div className="eyebrow">ACCOUNT</div><h2 id="account-title">{user.displayName}</h2><p className="modal-description">@{user.handle} · {user.email}<br />Role: {user.role.toLowerCase()}</p><button className="secondary-button" onClick={logout}><LogOut size={16} /> Sign out</button></section></div>}
       </div>
