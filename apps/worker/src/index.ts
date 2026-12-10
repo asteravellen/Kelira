@@ -71,14 +71,22 @@ async function cleanupAbandonedUploads(){
  const uploadingBefore=new Date(now-24*60*60*1000);
  const failedBefore=new Date(now-7*24*60*60*1000);
  const abandoned=await prisma.video.findMany({
-  where:{OR:[{status:"UPLOADING",createdAt:{lt:uploadingBefore}},{status:"FAILED",updatedAt:{lt:failedBefore}}]},
-  select:{id:true,status:true,sourceKey:true}
+  where:{OR:[
+   {status:"UPLOADING",createdAt:{lt:uploadingBefore}},
+   {status:"FAILED",updatedAt:{lt:failedBefore},OR:[{sourceKey:{not:null}},{hlsMasterKey:{not:null}},{thumbnailKey:{not:null}}]}
+  ]},
+  select:{id:true,status:true,sourceKey:true,hlsMasterKey:true,thumbnailKey:true}
  });
  for(const video of abandoned){
-  if(video.sourceKey)await deleteObject(video.sourceKey).catch(error=>console.error("Could not delete abandoned source",video.id,error));
-  await deletePrefix(`processed/${video.id}/`).catch(error=>console.error("Could not delete orphaned renditions",video.id,error));
-  if(video.status==="UPLOADING")await prisma.video.updateMany({where:{id:video.id,status:"UPLOADING"},data:{status:"FAILED"}});
-  console.info("Cleaned abandoned media objects",video.id);
+  let cleaned=true;
+  if(video.sourceKey)try{await deleteObject(video.sourceKey);}catch(error){cleaned=false;console.error("Could not delete abandoned source",video.id,error);}
+  try{await deletePrefix(`processed/${video.id}/`);}catch(error){cleaned=false;console.error("Could not delete orphaned renditions",video.id,error);}
+  if(video.status==="UPLOADING"){
+   await prisma.video.updateMany({where:{id:video.id,status:"UPLOADING"},data:{status:"FAILED",...(cleaned?{sourceKey:null}:{})}});
+  }else if(cleaned){
+   await prisma.video.updateMany({where:{id:video.id,status:"FAILED"},data:{sourceKey:null,hlsMasterKey:null,thumbnailKey:null}});
+  }
+  console.info("Abandoned media cleanup",video.id,cleaned?"completed":"will retry");
  }
 }
 const mediaQueue=new Queue("media-processing",{connection:redis});
