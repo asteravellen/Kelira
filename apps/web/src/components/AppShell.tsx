@@ -202,10 +202,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <div className="nav-label">DISCOVER</div>
             <NavLink href="/" active={onHome} icon={<Home size={18} />} label="Home" />
             <NavLink href="/search" active={onSearch} icon={<Compass size={18} />} label="Explore" />
-            <SoonItem icon={<Flame size={18} />} label="Trending" />
+            <NavLink href="/trending" active={pathname.startsWith("/trending")} icon={<Flame size={18} />} label="Trending" />
             <div className="nav-label">YOUR SPACE</div>
             <NavLink href="/library" active={pathname === "/library"} icon={<Library size={18} />} label="Library" />
-            <SoonItem icon={<ListVideo size={18} />} label="Playlists" />
+            <NavLink href="/playlists" active={pathname.startsWith("/playlists")} icon={<ListVideo size={18} />} label="Playlists" />
             <div className="nav-label">CREATE</div>
             <NavLink href="/studio" active={pathname.startsWith("/studio")} icon={<Video size={18} />} label="Creator Studio" />
             <div className="sidebar-note"><ShieldCheck size={17} style={{ verticalAlign: "middle", marginRight: 6 }} /> A calmer place for videos. No ads, no subscriptions — just creators and their work.</div>
