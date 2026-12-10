@@ -24,9 +24,10 @@ export function assertJwtSecret(secret: string, nodeEnv: string, warn: (message:
 }
 
 export type UploadCheck = { ok: true } | { ok: false; status: number; error: string };
-export function checkUploadedObject(head: { contentLength?: number; contentType?: string }): UploadCheck {
+export function checkUploadedObject(head: { contentLength?: number; contentType?: string; expectedContentLength?: number | null }): UploadCheck {
   if (!head.contentLength || head.contentLength < 1) return { ok: false, status: 400, error: "Uploaded file is empty" };
   if (head.contentLength > MAX_UPLOAD_BYTES) return { ok: false, status: 413, error: "Video exceeds current 5 GB upload limit" };
+  if (head.expectedContentLength != null && head.contentLength !== head.expectedContentLength) return { ok: false, status: 400, error: "Uploaded file size does not match the declared upload size" };
   const type = head.contentType?.toLowerCase() ?? "";
   if (!(UPLOAD_CONTENT_TYPES as readonly string[]).includes(type)) return { ok: false, status: 415, error: "Uploaded file type is not supported" };
   return { ok: true };
