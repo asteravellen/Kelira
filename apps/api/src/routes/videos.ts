@@ -12,7 +12,7 @@ import { parsePaging,searchTokens,videoWhere } from "../lib/query.js";
 import { createVideoUploadUrl,publicS3,s3 } from "../lib/storage.js";
 import { env } from "../env.js";
 const identity:IdentityLookup=header=>makeIdentity(prisma)(header);
-const redis=new Redis(env.REDIS_URL,{maxRetriesPerRequest:null});
+export const redis=new Redis(env.REDIS_URL,{maxRetriesPerRequest:null});
 const mediaQueue=new Queue("media-processing",{connection:redis});
 export async function videoRoutes(app:FastifyInstance){
  app.addHook("onClose",async()=>{await mediaQueue.close();await redis.quit();});
