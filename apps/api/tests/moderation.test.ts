@@ -5,7 +5,7 @@ import { makeApp } from "./harness.ts";
 
 const viewer = { id: "viewer-1", role: "USER" };
 const admin = { id: "admin-1", role: "ADMIN" };
-function setup() {
+async function setup() {
   let created = false;
   const state = { visibility: "PUBLIC", status: "PENDING" as string };
   const report = { id: "report-1", videoId: "video-1", status: "PENDING", createdAt: new Date("2026-12-10T00:00:00Z") };
@@ -26,12 +26,12 @@ function setup() {
     $transaction: async (callback: (tx: any) => Promise<unknown>) => callback(prisma)
   };
   const app = makeApp();
-  void app.register(makeModerationRoutes({ prisma, identity: async (header) => header === "Bearer admin" ? admin : header === "Bearer viewer" ? viewer : null }), "/v1");
+  await app.register(makeModerationRoutes({ prisma, identity: async (header) => header === "Bearer admin" ? admin : header === "Bearer viewer" ? viewer : null }), "/v1");
   return { app, state };
 }
 
 test("video reports require authentication", async () => {
-  const { app } = setup();
+  const { app } = await setup();
   const response = await app.inject("POST", "/v1/videos/video-1/report", { body: { reason: "SPAM" } });
   assert.equal(response.status, 401);
 });
@@ -47,7 +47,7 @@ test("video report validates reason and rejects duplicate submissions", async ()
 });
 
 test("taking action on a report makes the video private", async () => {
-  const { app, state } = setup();
+  const { app, state } = await setup();
   const forbidden = await app.inject("PATCH", "/v1/moderation/reports/report-1", { headers: { authorization: "Bearer viewer" }, body: { status: "ACTIONED" } });
   assert.equal(forbidden.status, 403);
   const response = await app.inject("PATCH", "/v1/moderation/reports/report-1", { headers: { authorization: "Bearer admin" }, body: { status: "ACTIONED" } });
