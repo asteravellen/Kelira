@@ -29,6 +29,8 @@ test("uploaded object checks: empty, oversize, wrong type", () => {
   assert.equal((checkUploadedObject({ contentLength: 10, contentType: "application/zip" }) as { status: number }).status, 415);
   assert.equal((checkUploadedObject({ contentLength: 10 }) as { status: number }).status, 415);
   assert.deepEqual(checkUploadedObject({ contentLength: 5 * 1024 ** 3, contentType: "Video/MP4" }), { ok: true });
+  assert.deepEqual(checkUploadedObject({ contentLength: 100, contentType: "video/mp4", expectedContentLength: 100 }), { ok: true });
+  assert.deepEqual(checkUploadedObject({ contentLength: 99, contentType: "video/mp4", expectedContentLength: 100 }), { ok: false, status: 400, error: "Uploaded file size does not match the declared upload size" });
 });
 test("paging is clamped and defaults are safe", () => {
   assert.deepEqual(parsePaging({}), { limit: 30, offset: 0 });
