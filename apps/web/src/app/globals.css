@@ -375,3 +375,15 @@ body {
 @media(prefers-reduced-motion:reduce) {
   .featured-visual > img { animation:none; }
 }
+
+
+/* Playback fallback keeps the watch page useful when a stream is unavailable. */
+.player-unavailable { display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at 50% 35%,#202b23 0%,#111713 58%,#090d0a 100%); }
+.player-unavailable-content { width:min(100%,460px); display:grid; justify-items:center; gap:12px; text-align:center; }
+.player-unavailable-content strong { color:#e5eee7; font:800 clamp(18px,2.4vw,24px)/1.2 Manrope,sans-serif; letter-spacing:-.03em; }
+.player-unavailable-content p { max-width:390px; margin:0; color:#9ba99f; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.player-unavailable-content .empty-actions { justify-content:center; margin-top:5px; }
+@media(max-width:600px) {
+  .player-unavailable { padding:16px; border-radius:12px; }
+  .player-unavailable-content p { font-size:12px; }
+}
