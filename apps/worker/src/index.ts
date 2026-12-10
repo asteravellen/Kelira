@@ -62,7 +62,7 @@ async function deletePrefix(prefix:string){
  do{
   const page=await s3.send(new ListObjectsV2Command({Bucket:bucket,Prefix:prefix,ContinuationToken:token}));
   const keys=(page.Contents??[]).flatMap(item=>item.Key?[{Key:item.Key}]:[]);
-  if(keys.length)await s3.send(new DeleteObjectsCommand({Bucket:bucket,Delete:{Objects:keys,Quiet:true}}));
+  if(keys.length){const result=await s3.send(new DeleteObjectsCommand({Bucket:bucket,Delete:{Objects:keys,Quiet:true}}));if(result.Errors?.length)throw new Error(`S3 failed to delete ${result.Errors.length} object(s) under ${prefix}`);}
   token=page.IsTruncated?page.NextContinuationToken:undefined;
  }while(token);
 }
