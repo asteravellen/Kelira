@@ -49,7 +49,7 @@ export default function ModerationPage() {
   if (user.role !== "ADMIN") return <section className="moderation-gate"><span className="eyebrow">TRUST & SAFETY</span><h1>Restricted workspace</h1><p>This area is available to Kelira administrators only.</p></section>;
 
   return <div className="moderation-page">
-    <header className="moderation-heading"><div><span className="eyebrow">TRUST & SAFETY</span><h1>Moderation queue</h1><p>{total.toLocaleString()} report{total === 1 ? "" : "s"} in this view · newest review priority first</p></div><button className="secondary-button" onClick={() => void load()} disabled={loading}>Refresh</button></header>
+    <header className="moderation-heading"><div><span className="eyebrow">TRUST & SAFETY</span><h1>Moderation queue</h1><p>{total.toLocaleString()} report{total === 1 ? "" : "s"} in this view · oldest reports are reviewed first</p></div><button className="secondary-button" onClick={() => void load()} disabled={loading}>Refresh</button></header>
     <nav className="moderation-filters" aria-label="Filter reports">{FILTERS.map(filter => <button key={filter.value} className={status === filter.value ? "active" : ""} onClick={() => setStatus(filter.value)}>{filter.label}</button>)}</nav>
     {error && <p className="moderation-error" role="alert">{error}</p>}
     {loading ? <div className="moderation-empty">Loading reports…</div> : !items.length ? <div className="moderation-empty">No reports in this queue.</div> :
