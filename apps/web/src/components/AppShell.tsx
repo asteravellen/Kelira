@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Bookmark, Compass, Flame, Home, Library, ListVideo, LogIn, LogOut, Menu, Play, Plus, Search, ShieldCheck, UploadCloud, Video, X } from "lucide-react";
+import { Compass, Flame, Home, Library, ListVideo, LogIn, LogOut, Menu, Play, Plus, Search, ShieldCheck, UploadCloud, Video, X } from "lucide-react";
 import { API, messageFrom } from "@/lib/api";
 import type { User } from "@/lib/api";
 
