@@ -29,12 +29,12 @@ export default function CreatorStudioPage() {
 
   const creatorEnabled = user?.role === "CREATOR" || user?.role === "ADMIN";
 
-  const load = useCallback(async (append = false) => {
+  const load = useCallback(async (append = false, pageOffset = 0) => {
     if (!token || !creatorEnabled) { setLoading(false); return; }
     if (append) setRefreshing(true); else setLoading(true);
     setError("");
     try {
-      const result = await fetchStudioVideos(token, { limit: PAGE_SIZE, offset: append ? offset : 0 });
+      const result = await fetchStudioVideos(token, { limit: PAGE_SIZE, offset: append ? pageOffset : 0 });
       setOverview((current) => append && current
         ? { ...result, items: [...current.items, ...result.items.filter((item) => !current.items.some((old) => old.id === item.id))] }
         : result);
@@ -46,7 +46,7 @@ export default function CreatorStudioPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token, creatorEnabled, offset, openAuth]);
+  }, [token, creatorEnabled, openAuth]);
 
   useEffect(() => { void load(false); }, [load]);
 
@@ -95,7 +95,7 @@ export default function CreatorStudioPage() {
               {video.status === "READY" && <Link className="studio-open" href={`/watch/${video.id}`} aria-label="Open video"><ArrowUpRight size={18} /></Link>}
             </article>
           ))}</div>}
-        {overview && overview.items.length < overview.total && <button className="secondary-button studio-load-more" disabled={refreshing} onClick={() => { setOffset((value) => value + PAGE_SIZE); void load(true); }}><Clock3 size={15} /> {refreshing ? "Loading…" : "Load more videos"}</button>}
+        {overview && overview.items.length < overview.total && <button className="secondary-button studio-load-more" disabled={refreshing} onClick={() => { const nextOffset = offset + PAGE_SIZE; setOffset(nextOffset); void load(true, nextOffset); }}><Clock3 size={15} /> {refreshing ? "Loading…" : "Load more videos"}</button>}
       </section>
       <p className="studio-footnote">Processing status is updated by the media worker. A video appears publicly only after transcoding succeeds.</p>
     </div>
