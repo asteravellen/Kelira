@@ -4,7 +4,7 @@
 
 The initial deployable surface is the Next.js web app in `apps/web`.
 
-- Runtime: Node.js 20.9 or newer (Node.js 22 LTS is a good deployment target).
+- Runtime: Node.js 22.6 or newer (use Node.js 22 LTS across CI, web, API, and worker).
 - Install command: `npm install`
 - Build command: `npm run build`
 - Start command: `npm run start`
@@ -15,7 +15,7 @@ Set the hosting platform's port/environment configuration if it injects a port d
 
 ## Environment
 
-Copy `.env.example` to a local `.env.local` for development. The web app reads videos, comments, likes and subscriptions from the Kelira API, so `NEXT_PUBLIC_API_URL` must point to a reachable API. The API needs PostgreSQL, Redis and S3-compatible storage; set a real `JWT_SECRET` (`openssl rand -base64 48`) — production refuses to start with a placeholder.
+Copy `.env.example` to a local `.env.local` for development. The web app reads videos, comments, likes and subscriptions from the Kelira API, so `NEXT_PUBLIC_API_URL` must point to a reachable API. The API needs PostgreSQL, Redis and S3-compatible storage; the worker also needs FFmpeg/ffprobe. Set a real `JWT_SECRET` (`openssl rand -base64 48`) — production refuses to start with a placeholder. Apply Prisma migrations with `npm run db:migrate` (or let the API Docker image run `prisma migrate deploy`) before accepting traffic.
 
 ## EthioDeploy
 
