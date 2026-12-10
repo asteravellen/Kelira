@@ -12,6 +12,7 @@ export type VideoDetail = Omit<VideoItem, "creator"> & {
   creator: Creator & { subscriberCount: number; isSelf: boolean };
   likeCount: number;
   commentCount: number;
+  viewCount: number;
   viewer: { liked: boolean; subscribed: boolean } | null;
 };
 export type CommentItem = { id: string; body: string; createdAt: string; user: Creator; mine: boolean };
@@ -101,7 +102,7 @@ export async function fetchStudioVideos(token: string, params: { limit?: number;
 /** GET /v1/videos/:id — detail with like/comment counts and, when a token is sent, the viewer's own state. */
 export async function fetchVideo(id: string, token?: string, signal?: AbortSignal): Promise<VideoDetail> {
   const data = await request<VideoDetail>(`/v1/videos/${encodeURIComponent(id)}`, { token, signal, fallback: "Video details are unavailable." });
-  if (!data || typeof data.id !== "string" || typeof data.creator?.handle !== "string" || typeof data.likeCount !== "number") throw new ApiError("The video details response was invalid.", 502);
+  if (!data || typeof data.id !== "string" || typeof data.creator?.handle !== "string" || typeof data.likeCount !== "number" || typeof data.viewCount !== "number") throw new ApiError("The video details response was invalid.", 502);
   return { ...data, description: data.description ?? "", createdAt: data.createdAt ?? "" };
 }
 
