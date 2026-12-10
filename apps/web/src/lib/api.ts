@@ -155,3 +155,38 @@ export const fetchSavedState = (videoId: string, token: string, signal?: AbortSi
 
 export const setSavedVideo = (videoId: string, saved: boolean, token: string) =>
   request<{ saved: boolean }>(`/v1/library/saved/${encodeURIComponent(videoId)}`, { method: saved ? "PUT" : "DELETE", token, fallback: "Could not update saved videos." });
+
+
+export type TrendingVideo = VideoItem & { viewCount: number; trendingScore: number };
+export type TrendingPage = { items: TrendingVideo[]; total: number; windowDays: number };
+export type PlaylistSummary = { id: string; title: string; description: string; visibility: "PUBLIC" | "PRIVATE"; createdAt: string; updatedAt: string; videoCount: number };
+export type PlaylistDetail = { id: string; title: string; description: string; visibility: "PUBLIC" | "PRIVATE"; createdAt: string; updatedAt: string; owner: Creator; items: (VideoItem & { addedAt: string })[]; total: number; mine: boolean };
+
+export const fetchTrending = (params: { limit?: number; offset?: number } = {}, signal?: AbortSignal) => {
+  const query = new URLSearchParams();
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.offset) query.set("offset", String(params.offset));
+  const suffix = query.toString();
+  return request<TrendingPage>(`/v1/trending${suffix ? `?${suffix}` : ""}`, { signal, fallback: "Trending videos are unavailable." });
+};
+
+export const recordVideoView = (videoId: string, token?: string) =>
+  request<{ counted: boolean }>(`/v1/videos/${encodeURIComponent(videoId)}/view`, { method: "POST", token, fallback: "Could not record this view." });
+
+export const fetchPlaylists = (token: string, signal?: AbortSignal) =>
+  request<{ items: PlaylistSummary[] }>("/v1/playlists", { token, signal, fallback: "Your playlists are unavailable." });
+
+export const createPlaylist = (token: string, data: { title: string; description?: string; visibility?: "PUBLIC" | "PRIVATE" }) =>
+  request<PlaylistSummary>("/v1/playlists", { method: "POST", token, body: data, fallback: "Could not create playlist." });
+
+export const fetchPlaylist = (id: string, token?: string, signal?: AbortSignal) =>
+  request<PlaylistDetail>(`/v1/playlists/${encodeURIComponent(id)}`, { token, signal, fallback: "Playlist is unavailable." });
+
+export const addVideoToPlaylist = (id: string, videoId: string, token: string) =>
+  request<{ added: boolean }>(`/v1/playlists/${encodeURIComponent(id)}/videos/${encodeURIComponent(videoId)}`, { method: "PUT", token, fallback: "Could not add video to playlist." });
+
+export const removeVideoFromPlaylist = (id: string, videoId: string, token: string) =>
+  request<{ removed: boolean }>(`/v1/playlists/${encodeURIComponent(id)}/videos/${encodeURIComponent(videoId)}`, { method: "DELETE", token, fallback: "Could not remove video from playlist." });
+
+export const deletePlaylist = (id: string, token: string) =>
+  request<{ deleted: boolean }>(`/v1/playlists/${encodeURIComponent(id)}`, { method: "DELETE", token, fallback: "Could not delete playlist." });
