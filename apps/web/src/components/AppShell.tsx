@@ -210,8 +210,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav className="bottom-nav" aria-label="Primary">
           <Link className={onHome ? "active" : ""} href="/"><Home size={19} />Home</Link>
-          <Link className={onSearch ? "active" : ""} href="/search"><Search size={19} />Search</Link>
+          <Link className={pathname.startsWith("/trending") ? "active" : ""} href="/trending"><Flame size={19} />Trending</Link>
           <Link className={pathname === "/library" ? "active" : ""} href="/library"><Library size={19} />Library</Link>
+          <Link className={pathname.startsWith("/playlists") ? "active" : ""} href="/playlists"><ListVideo size={19} />Playlists</Link>
           <Link className={pathname.startsWith("/studio") ? "active" : ""} href="/studio"><Plus size={19} />Studio</Link>
           <button onClick={accountAction}><LogIn size={19} />{user ? "Account" : "Sign in"}</button>
         </nav>
