@@ -39,6 +39,12 @@ export async function authRoutes(app:FastifyInstance) {
   if(!user)return reply.code(401).send({error:"Authentication required"});
   return {user:publicUser(user)};
  });
+ app.post("/logout-all",async(req,reply)=>{
+  const viewer=await makeIdentity(prisma)(req.headers.authorization);
+  if(!viewer)return reply.code(401).send({error:"Authentication required"});
+  await prisma.user.update({where:{id:viewer.id},data:{tokenVersion:{increment:1}}});
+  return {revoked:true,message:"All active sessions have been revoked"};
+ });
  app.post("/become-creator",limit(10),async(req,reply)=>{
   const viewer=await makeIdentity(prisma)(req.headers.authorization);
   if(!viewer)return reply.code(401).send({error:"Authentication required"});
