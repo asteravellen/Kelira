@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Queue } from "bullmq";
-import IORedis from "ioredis";
+import { Redis } from "ioredis";
 import { prisma } from "../server.js";
 import { makeIdentity } from "../lib/identity.js";
 import type { IdentityLookup } from "../lib/identity.js";
@@ -12,7 +12,7 @@ import { parsePaging,searchTokens,videoWhere } from "../lib/query.js";
 import { createVideoUploadUrl,publicS3,s3 } from "../lib/storage.js";
 import { env } from "../env.js";
 const identity:IdentityLookup=header=>makeIdentity(prisma)(header);
-const redis=new IORedis(env.REDIS_URL,{maxRetriesPerRequest:null});
+const redis=new Redis(env.REDIS_URL,{maxRetriesPerRequest:null});
 const mediaQueue=new Queue("media-processing",{connection:redis});
 export async function videoRoutes(app:FastifyInstance){
  app.post("/upload-intent",async(req,reply)=>{const user=await identity(req.headers.authorization);if(!user)return reply.code(401).send({error:"Authentication required"});const body=z.object({title:z.string().min(1).max(120),description:z.string().max(5000).optional(),contentType:z.enum(["video/mp4","video/quicktime","video/webm"]),allowDownload:z.boolean().default(false),fileSize:z.number().int().positive().max(MAX_UPLOAD_BYTES).optional()}).safeParse(req.body);if(!body.success)return reply.code(400).send({error:"Invalid upload request"});if(user.role!=="CREATOR"&&user.role!=="ADMIN")return reply.code(403).send({error:"Creator account required"});const upload=await createVideoUploadUrl(user.id,body.data.contentType);const video=await prisma.video.create({data:{creatorId:user.id,title:body.data.title,description:body.data.description??"",allowDownload:body.data.allowDownload,status:"UPLOADING",sourceKey:upload.key}});return reply.code(201).send({videoId:video.id,uploadUrl:upload.url,expiresIn:900});});
