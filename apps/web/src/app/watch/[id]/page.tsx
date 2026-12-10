@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Bookmark, ListVideo, Plus, Share2, ThumbsUp } from "lucide-react";
+import { ArrowLeft, Bookmark, Flag, ListVideo, Plus, Share2, ThumbsUp, X } from "lucide-react";
 import { useApp } from "@/components/AppShell";
 import Comments from "@/components/Comments";
 import HlsPlayer from "@/components/HlsPlayer";
 import { VideoCard } from "@/components/VideoCard";
-import { ApiError, fetchPlayback, addVideoToPlaylist, fetchPlaylists, fetchSavedState, fetchVideo, fetchVideos, isAuthError, messageFrom, recordWatchHistory, recordVideoView, setLike, setSavedVideo, setSubscription } from "@/lib/api";
-import type { PlaylistSummary, VideoDetail, VideoItem } from "@/lib/api";
+import { ApiError, fetchPlayback, addVideoToPlaylist, fetchPlaylists, fetchSavedState, fetchVideo, fetchVideos, isAuthError, messageFrom, recordWatchHistory, recordVideoView, setLike, setSavedVideo, setSubscription, reportVideo, REPORT_REASONS } from "@/lib/api";
+import type { PlaylistSummary, VideoDetail, VideoItem, ReportReason } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 
 type Playback = { status: "loading" } | { status: "ready"; url: string } | { status: "error"; message: string; notFound: boolean };
@@ -36,7 +36,7 @@ export default function WatchPage() {
   const [playlistBusy, setPlaylistBusy] = useState(false);
   const [playlistNote, setPlaylistNote] = useState("");
   const [subscriberCount, setSubscriberCount] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [reportOpen, setReportOpen] = useState(false);\n  const [reportReason, setReportReason] = useState<ReportReason>("SPAM");\n  const [reportDetails, setReportDetails] = useState("");\n  const [reportBusy, setReportBusy] = useState(false);\n  const [reportNote, setReportNote] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,7 +112,7 @@ export default function WatchPage() {
     }
   }
 
-  async function toggleLike() {
+  async function submitReport(event: React.FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (!token) { openAuth(); return; }\n    if (reportBusy) return;\n    setReportBusy(true); setReportNote("");\n    try {\n      await reportVideo(id, reportReason, reportDetails, token);\n      setReportOpen(false); setReportDetails(""); setReportNote("Report submitted. Our moderation team will review it.");\n    } catch (cause) { setReportNote(messageFrom(cause)); if (isAuthError(cause)) openAuth(); }\n    finally { setReportBusy(false); }\n  }\n\n  async function toggleLike() {
     if (!token) { openAuth(); return; }
     if (busy) return;
     const next = !liked;
@@ -163,9 +163,9 @@ export default function WatchPage() {
           {video && <button className="secondary-button" onClick={() => void openPlaylistPicker()}><ListVideo size={16}/> Add to playlist</button>}
           {video && <button className={`secondary-button${saved ? " active" : ""}`} onClick={() => void toggleSaved()} aria-pressed={saved}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "Saved" : "Save"}</button>}
           {video && <button className={`secondary-button${liked ? " active" : ""}`} onClick={() => void toggleLike()} aria-pressed={liked}><ThumbsUp size={16} fill={liked ? "currentColor" : "none"} /> {likeCount}</button>}
-          <button className="secondary-button" onClick={() => void share()}><Share2 size={16} /> Share</button>
+          <button className="secondary-button" onClick={() => void share()}><Share2 size={16} /> Share</button>\n          {video && !video.creator.isSelf && <button className="secondary-button" onClick={() => { if (!token) { openAuth(); return; } setReportOpen(value => !value); setReportNote(""); }} aria-expanded={reportOpen}><Flag size={16} /> Report</button>}
         </div>
-        {note && <p className="share-note" role="status">{note}</p>}
+        {note && <p className="share-note" role="status">{note}</p>}\n        {reportNote && <p className="report-feedback" role="status">{reportNote}</p>}\n        {reportOpen && <section className="watch-report-panel" aria-label="Report this video"><div className="watch-report-heading"><strong>Report this video</strong><button className="icon-button" onClick={() => setReportOpen(false)} aria-label="Close report form"><X size={16} /></button></div><form onSubmit={submitReport}><label>Reason<select value={reportReason} onChange={event => setReportReason(event.target.value as ReportReason)}>{REPORT_REASONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label>Additional details <span>(optional)</span><textarea value={reportDetails} onChange={event => setReportDetails(event.target.value)} maxLength={1000} rows={3} placeholder="Share context that may help our review." /></label><div className="watch-report-footer"><small>{reportDetails.length}/1000</small><button className="primary-button" type="submit" disabled={reportBusy}>{reportBusy ? "Submitting…" : "Submit report"}</button></div></form></section>}
         {playlistPickerOpen && <section className="watch-playlist-picker" aria-label="Add video to playlist">
           <div><strong>Add to a playlist</strong><Link href="/playlists">Manage playlists <Plus size={13}/></Link></div>
           {playlists.length ? <><select value={selectedPlaylistId} onChange={event => setSelectedPlaylistId(event.target.value)} aria-label="Choose playlist">{playlists.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select><button className="primary-button" onClick={() => void addToPlaylist()} disabled={playlistBusy || !selectedPlaylistId}>{playlistBusy ? "Adding…" : "Add video"}</button></> : <p>Create a playlist first to collect videos. <Link href="/playlists">Create playlist</Link></p>}
