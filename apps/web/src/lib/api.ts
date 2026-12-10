@@ -103,6 +103,10 @@ export async function fetchStudioVideos(token: string, params: { limit?: number;
   return data;
 }
 
+/** POST /v1/videos/:id/retry-processing — retry a failed transcode from the retained source object. */
+export const retryVideoProcessing = (id: string, token: string) =>
+  request<{ videoId: string; status: "PROCESSING" | "READY"; retried?: boolean }>(`/v1/videos/${encodeURIComponent(id)}/retry-processing`, { method: "POST", token, fallback: "Could not retry video processing." });
+
 /** GET /v1/videos/:id — detail with like/comment counts and, when a token is sent, the viewer's own state. */
 export async function fetchVideo(id: string, token?: string, signal?: AbortSignal): Promise<VideoDetail> {
   const data = await request<VideoDetail>(`/v1/videos/${encodeURIComponent(id)}`, { token, signal, fallback: "Video details are unavailable." });
