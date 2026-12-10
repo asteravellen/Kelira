@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Eye, EyeOff, ListVideo, LoaderCircle, Trash2 } from "lucide-react";
+import { ArrowLeft, ListVideo, LoaderCircle, Trash2 } from "lucide-react";
 import { useApp } from "@/components/AppShell";
 import { fetchPlaylist, messageFrom, removeVideoFromPlaylist } from "@/lib/api";
 import type { PlaylistDetail } from "@/lib/api";
@@ -11,8 +11,7 @@ import { VideoCard } from "@/components/VideoCard";
 
 export default function PlaylistDetailPage(){
  const id=useParams<{id:string}>().id;
- const router=useRouter();
- const {token,user,openAuth}=useApp();
+ const {token}=useApp();
  const [playlist,setPlaylist]=useState<PlaylistDetail|null>(null);
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState(false);
