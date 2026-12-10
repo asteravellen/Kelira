@@ -1,10 +1,9 @@
 import { createHmac } from "node:crypto";
-import { env } from "../env.js";
 import type { FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
 import type { IdentityLookup } from "../lib/identity.js";
 
-type Deps = { prisma: PrismaClient; identity: IdentityLookup; thumbnailUrl: (key: string) => Promise<string> };
+type Deps = { prisma: PrismaClient; identity: IdentityLookup; thumbnailUrl: (key: string) => Promise<string>; jwtSecret: string };
 type TrendingRow = {
   id: string; title: string; description: string; thumbnailKey: string | null;
   durationSeconds: number | null; createdAt: Date; handle: string; displayName: string;
@@ -13,14 +12,14 @@ type TrendingRow = {
 const PUBLIC = { status: "READY" as const, visibility: "PUBLIC" };
 const windowLimit = (max: number) => ({ config: { rateLimit: { max, timeWindow: "1 minute" } } });
 
-export function makeDiscoveryRoutes({ prisma, identity, thumbnailUrl }: Deps) {
+export function makeDiscoveryRoutes({ prisma, identity, thumbnailUrl, jwtSecret }: Deps) {
   return async function discoveryRoutes(app: FastifyInstance) {
     app.post("/videos/:id/view", windowLimit(120), async (req, reply) => {
       const id = (req.params as { id: string }).id;
       if (!(await prisma.video.findFirst({ where: { id, ...PUBLIC }, select: { id: true } }))) return reply.code(404).send({ error: "Video is not available" });
       const viewer = await identity(req.headers.authorization);
       const userAgent = String(req.headers["user-agent"] ?? "").slice(0, 300);
-      const viewerKey = viewer ? "user:" + viewer.id : "anon:" + createHmac("sha256", env.JWT_SECRET).update(req.ip + "|" + userAgent).digest("hex");
+      const viewerKey = viewer ? "user:" + viewer.id : "anon:" + createHmac("sha256", jwtSecret).update(req.ip + "|" + userAgent).digest("hex");
       const viewDate = new Date().toISOString().slice(0, 10);
       const result = await prisma.videoView.createMany({ data: [{ videoId: id, userId: viewer?.id ?? null, viewerKey, viewDate }], skipDuplicates: true });
       return { counted: result.count === 1 };
