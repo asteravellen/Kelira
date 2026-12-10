@@ -66,10 +66,38 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const savedToken = window.localStorage.getItem("kelira_token");
     const savedUser = window.localStorage.getItem("kelira_user");
-    if (savedToken && savedUser) {
-      try { setToken(savedToken); setUser(JSON.parse(savedUser) as User); }
-      catch { window.localStorage.removeItem("kelira_token"); window.localStorage.removeItem("kelira_user"); }
+    if (!savedToken || !savedUser) return;
+    let cachedUser: User;
+    try {
+      cachedUser = JSON.parse(savedUser) as User;
+      setToken(savedToken);
+      setUser(cachedUser);
+    } catch {
+      window.localStorage.removeItem("kelira_token");
+      window.localStorage.removeItem("kelira_user");
+      return;
     }
+    if (!API) return;
+    const controller = new AbortController();
+    void fetch(`${API}/v1/auth/me`, { headers: { Authorization: `Bearer ${savedToken}` }, cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401) {
+          window.localStorage.removeItem("kelira_token");
+          window.localStorage.removeItem("kelira_user");
+          setToken("");
+          setUser(null);
+          return;
+        }
+        if (!response.ok) throw new Error("Could not verify the saved session.");
+        const data = await response.json() as { user?: User };
+        if (!data.user?.id) throw new Error("The session response was invalid.");
+        setUser(data.user);
+        window.localStorage.setItem("kelira_user", JSON.stringify(data.user));
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(messageFrom(cause));
+      });
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
