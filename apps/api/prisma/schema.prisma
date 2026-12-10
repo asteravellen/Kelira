@@ -13,6 +13,24 @@ enum AccountRole {
   ADMIN
 }
 
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  ACTIONED
+  DISMISSED
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  HATEFUL_CONTENT
+  VIOLENCE
+  SEXUAL_CONTENT
+  COPYRIGHT
+  MISINFORMATION
+  OTHER
+}
+
 enum VideoStatus {
   DRAFT
   UPLOADING
@@ -40,6 +58,8 @@ model User {
   savedVideos  SavedVideo[]
   playlists    Playlist[]
   videoViews  VideoView[]
+  submittedReports ContentReport[] @relation("ReportSubmitter")
+  resolvedReports ContentReport[] @relation("ReportResolver")
 }
 
 model Video {
@@ -64,6 +84,7 @@ model Video {
   savedBy         SavedVideo[]
   playlistEntries PlaylistVideo[]
   views           VideoView[]
+  reports         ContentReport[]
   @@index([creatorId, createdAt])
   @@index([status, visibility])
 }
@@ -166,4 +187,24 @@ model VideoView {
   @@index([videoId, viewedAt])
   @@index([viewDate])
   @@index([viewedAt, videoId])
+}
+
+
+model ContentReport {
+  id           String       @id @default(cuid())
+  reporterId   String
+  videoId      String
+  reason       ReportReason
+  details      String       @default("")
+  status       ReportStatus @default(PENDING)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  reporter     User         @relation("ReportSubmitter", fields: [reporterId], references: [id], onDelete: Cascade)
+  video        Video        @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  resolvedBy   User?        @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  @@unique([reporterId, videoId])
+  @@index([status, createdAt])
+  @@index([videoId, createdAt])
 }
