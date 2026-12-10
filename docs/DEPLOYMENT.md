@@ -28,5 +28,7 @@ The web app can deploy independently of the API and worker (set `NEXT_PUBLIC_API
 - Add a lockfile by running `npm install` and commit `package-lock.json`.
 - Run `npm run build` on the target Node.js runtime.
 - Configure HTTPS and the canonical public URL.
+- Configure the platform liveness probe to `/health` and readiness probe to `/ready`; readiness requires PostgreSQL and Redis to respond.
+- Apply all migrations before deploying the API. The auth token-version migration enables global session revocation; existing tokens remain valid until a user revokes sessions or they expire.
 - Add monitoring, structured logs, health checks, backups, and error reporting.
 - Configure object storage, database, queue, and CDN before enabling real uploads.
