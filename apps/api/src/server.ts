@@ -25,7 +25,7 @@ const identity=makeIdentity(prisma);
 await app.register(makeVideoSocialRoutes({prisma,identity,thumbnailUrl:signedThumbnailUrl}),{prefix:"/v1/videos"});
 await app.register(makeCreatorRoutes({prisma,identity}),{prefix:"/v1/creators"});
 await app.register(makeLibraryRoutes({prisma,identity,thumbnailUrl:signedThumbnailUrl}),{prefix:"/v1/library"});
-await app.register(makeDiscoveryRoutes({prisma,identity,thumbnailUrl:signedThumbnailUrl}),{prefix:"/v1"});
+await app.register(makeDiscoveryRoutes({prisma,identity,thumbnailUrl:signedThumbnailUrl,jwtSecret:env.JWT_SECRET}),{prefix:"/v1"});
 await app.register(makePlaylistRoutes({prisma,identity,thumbnailUrl:signedThumbnailUrl}),{prefix:"/v1/playlists"});
 app.addHook("onClose",async()=>{await prisma.$disconnect();});
 try { await app.listen({port:env.PORT,host:env.HOST}); } catch(error) { app.log.error(error); process.exit(1); }
