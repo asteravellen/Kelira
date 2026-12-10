@@ -16,7 +16,7 @@ export default function TrendingPage() {
     return () => controller.abort();
   }, []);
   return <div className="discovery-page">
-    <header className="discovery-heading"><div><span className="eyebrow">WHAT'S MOVING</span><h1><Flame size={27} /> Trending</h1><p className="subheading">Videos gaining attention across Kelira over the last 7 days.</p></div><div className="trending-window"><TrendingUp size={16} /> 7-day momentum</div></header>
+    <header className="discovery-heading"><div><span className="eyebrow">WHAT&apos;S MOVING</span><h1><Flame size={27} /> Trending</h1><p className="subheading">Videos gaining attention across Kelira over the last 7 days.</p></div><div className="trending-window"><TrendingUp size={16} /> 7-day momentum</div></header>
     {error && <p className="discovery-error" role="alert">{error}</p>}
     {loading ? <div className="discovery-loading"><LoaderCircle className="spin-icon" /> Finding what’s trending…</div>
       : items.length ? <div className="video-grid">{items.map((video,index) => <article className="trending-card" key={video.id}><VideoCard video={video} index={index}/><div className="trending-metric"><Flame size={13}/>{video.viewCount.toLocaleString()} views this week</div></article>)}</div>
