@@ -28,8 +28,8 @@ export function makeDiscoveryRoutes({ prisma, identity, thumbnailUrl }: Deps) {
 
     app.get("/trending", async (req) => {
       const query = req.query as Record<string, unknown>;
-      const limit = typeof query.limit === "string" && /^\\d+$/.test(query.limit) ? Math.min(Math.max(Number(query.limit), 1), 48) : 24;
-      const offset = typeof query.offset === "string" && /^\\d+$/.test(query.offset) ? Math.min(Number(query.offset), 10000) : 0;
+      const limit = typeof query.limit === "string" && /^\d+$/.test(query.limit) ? Math.min(Math.max(Number(query.limit), 1), 48) : 24;
+      const offset = typeof query.offset === "string" && /^\d+$/.test(query.offset) ? Math.min(Number(query.offset), 10000) : 0;
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       // Rank every eligible public video in SQL; do not truncate by upload date.
       const sql = `
