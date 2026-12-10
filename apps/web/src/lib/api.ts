@@ -16,6 +16,15 @@ export type VideoDetail = Omit<VideoItem, "creator"> & {
 };
 export type CommentItem = { id: string; body: string; createdAt: string; user: Creator; mine: boolean };
 export type User = { id: string; email: string; handle: string; displayName: string; role: string };
+export type StudioVideo = {
+  id: string; title: string; description: string; status: "DRAFT" | "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
+  visibility: string; thumbnailUrl: string | null; durationSeconds: number | null; createdAt: string; updatedAt: string;
+};
+export type StudioOverview = {
+  items: StudioVideo[]; total: number;
+  counts: { total: number; ready: number; processing: number; failed: number; uploading: number; draft: number };
+};
+
 
 export const API = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
 
@@ -75,6 +84,18 @@ export async function fetchVideos(params: { q?: string; limit?: number; offset?:
     durationSeconds: typeof v.durationSeconds === "number" ? v.durationSeconds : null,
     createdAt: typeof v.createdAt === "string" ? v.createdAt : ""
   }));
+}
+
+
+/** GET /v1/videos/mine — authenticated creator dashboard, including non-public processing states. */
+export async function fetchStudioVideos(token: string, params: { limit?: number; offset?: number } = {}, signal?: AbortSignal): Promise<StudioOverview> {
+  const search = new URLSearchParams();
+  if (params.limit) search.set("limit", String(params.limit));
+  if (params.offset) search.set("offset", String(params.offset));
+  const query = search.toString();
+  const data = await request<StudioOverview>(`/v1/videos/mine${query ? `?${query}` : ""}`, { token, signal, fallback: "Creator videos are unavailable." });
+  if (!data || !Array.isArray(data.items) || !data.counts) throw new ApiError("Creator dashboard returned an unexpected response.", 502);
+  return data;
 }
 
 /** GET /v1/videos/:id — detail with like/comment counts and, when a token is sent, the viewer's own state. */
