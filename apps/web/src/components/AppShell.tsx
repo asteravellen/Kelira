@@ -204,8 +204,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLink href="/search" active={onSearch} icon={<Compass size={18} />} label="Explore" />
             <SoonItem icon={<Flame size={18} />} label="Trending" />
             <div className="nav-label">YOUR SPACE</div>
-            <SoonItem icon={<Library size={18} />} label="Library" />
-            <SoonItem icon={<Bookmark size={18} />} label="Saved videos" />
+            <NavLink href="/library" active={pathname === "/library"} icon={<Library size={18} />} label="Library" />
+            <NavLink href="/library?tab=saved" active={pathname === "/library" && useSearchParams().get("tab") === "saved"} icon={<Bookmark size={18} />} label="Saved videos" />
             <SoonItem icon={<ListVideo size={18} />} label="Playlists" />
             <div className="nav-label">CREATE</div>
             <NavLink href="/studio" active={pathname.startsWith("/studio")} icon={<Video size={18} />} label="Creator Studio" />
