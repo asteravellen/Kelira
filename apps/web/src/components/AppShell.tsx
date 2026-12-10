@@ -203,7 +203,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLink href="/library" active={pathname === "/library"} icon={<Library size={18} />} label="Library" />
             <NavLink href="/playlists" active={pathname.startsWith("/playlists")} icon={<ListVideo size={18} />} label="Playlists" />
             <div className="nav-label">CREATE</div>
-            <NavLink href="/studio" active={pathname.startsWith("/studio")} icon={<Video size={18} />} label="Creator Studio" />
+            <NavLink href="/studio" active={pathname.startsWith("/studio")} icon={<Video size={18} />} label="Creator Studio" />\n            {user?.role === "ADMIN" && <NavLink href="/moderation" active={pathname.startsWith("/moderation")} icon={<ShieldCheck size={18} />} label="Moderation" />}
             <div className="sidebar-note"><ShieldCheck size={17} style={{ verticalAlign: "middle", marginRight: 6 }} /> A calmer place for videos. No ads, no subscriptions — just creators and their work.</div>
           </aside>
           <main className="main" id="main">{children}</main>
@@ -213,7 +213,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <Link className={pathname.startsWith("/trending") ? "active" : ""} href="/trending"><Flame size={19} />Trending</Link>
           <Link className={pathname === "/library" ? "active" : ""} href="/library"><Library size={19} />Library</Link>
           <Link className={pathname.startsWith("/playlists") ? "active" : ""} href="/playlists"><ListVideo size={19} />Playlists</Link>
-          <Link className={pathname.startsWith("/studio") ? "active" : ""} href="/studio"><Plus size={19} />Studio</Link>
+          <Link className={pathname.startsWith("/studio") ? "active" : ""} href="/studio"><Plus size={19} />Studio</Link>\n          {user?.role === "ADMIN" && <Link className={pathname.startsWith("/moderation") ? "active" : ""} href="/moderation"><ShieldCheck size={19} />Review</Link>}
           <button onClick={accountAction}><LogIn size={19} />{user ? "Account" : "Sign in"}</button>
         </nav>
 
