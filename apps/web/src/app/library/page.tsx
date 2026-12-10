@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { Bookmark, Clock3, Film, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { useApp } from "@/components/AppShell";
 import { clearWatchHistory, fetchSavedVideos, fetchWatchHistory, messageFrom, setSavedVideo } from "@/lib/api";
@@ -19,8 +18,7 @@ function duration(value: number | null) {
 
 export default function LibraryPage() {
   const { user, token, openAuth } = useApp();
-  const searchParams = useSearchParams();
-  const [tab, setTab] = useState<Tab>(() => searchParams.get("tab") === "saved" ? "saved" : "history");
+  const [tab, setTab] = useState<Tab>("history");
   const [items, setItems] = useState<LibraryVideo[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -47,6 +45,7 @@ export default function LibraryPage() {
     }
   }, [token, tab]);
 
+  useEffect(() => { if (window.location.search.includes("tab=saved")) setTab("saved"); }, []);
   useEffect(() => { void load(false); }, [load]);
 
   async function clearHistory() {
