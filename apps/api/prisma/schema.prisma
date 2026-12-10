@@ -35,6 +35,8 @@ model User {
   creatorSubscribers Subscription[] @relation("CreatorSubscriptions")
   comments     Comment[]
   likes        VideoLike[]
+  watchHistory WatchHistory[]
+  savedVideos  SavedVideo[]
 }
 
 model Video {
@@ -55,6 +57,8 @@ model Video {
   updatedAt       DateTime    @updatedAt
   comments        Comment[]
   likes           VideoLike[]
+  watchHistory    WatchHistory[]
+  savedBy         SavedVideo[]
   @@index([creatorId, createdAt])
   @@index([status, visibility])
 }
@@ -89,4 +93,28 @@ model VideoLike {
   user      User     @relation(fields: [userId], references: [id])
   video     Video    @relation(fields: [videoId], references: [id])
   @@unique([userId, videoId])
+}
+
+model WatchHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
+  watchedAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  @@unique([userId, videoId])
+  @@index([userId, watchedAt])
+  @@index([videoId])
+}
+
+model SavedVideo {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  @@unique([userId, videoId])
+  @@index([userId, createdAt])
+  @@index([videoId])
 }
