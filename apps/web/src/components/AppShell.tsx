@@ -46,10 +46,6 @@ function SearchBox() {
 function NavLink({ href, active, icon, label }: { href: string; active: boolean; icon: ReactNode; label: string }) {
   return <Link className={`nav-item${active ? " active" : ""}`} href={href} aria-current={active ? "page" : undefined}>{icon}<span className="nav-text">{label}</span></Link>;
 }
-function SoonItem({ icon, label }: { icon: ReactNode; label: string }) {
-  return <div className="nav-item disabled" aria-disabled="true" title="Coming soon">{icon}<span className="nav-text">{label}</span><span className="soon nav-text">Soon</span></div>;
-}
-
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
