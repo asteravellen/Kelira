@@ -8,6 +8,7 @@ import { authRoutes } from "./routes/auth.js";
 import { videoRoutes } from "./routes/videos.js";
 import { makeVideoSocialRoutes } from "./routes/social.js";
 import { makeCreatorRoutes } from "./routes/creators.js";
+import { makeLibraryRoutes } from "./routes/library.js";
 import { makeIdentity } from "./lib/identity.js";
 import { signedThumbnailUrl } from "./lib/storage.js";
 export const prisma=new PrismaClient();
@@ -21,5 +22,6 @@ await app.register(videoRoutes,{prefix:"/v1/videos"});
 const identity=makeIdentity(prisma);
 await app.register(makeVideoSocialRoutes({prisma,identity,thumbnailUrl:signedThumbnailUrl}),{prefix:"/v1/videos"});
 await app.register(makeCreatorRoutes({prisma,identity}),{prefix:"/v1/creators"});
+await app.register(makeLibraryRoutes({prisma,identity,thumbnailUrl:signedThumbnailUrl}),{prefix:"/v1/library"});
 app.addHook("onClose",async()=>{await prisma.$disconnect();});
 try { await app.listen({port:env.PORT,host:env.HOST}); } catch(error) { app.log.error(error); process.exit(1); }
