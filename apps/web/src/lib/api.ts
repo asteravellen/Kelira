@@ -60,6 +60,10 @@ async function request<T>(path: string, init: RequestInit2): Promise<T> {
 /** True when an error means the stored session is no longer valid. */
 export const isAuthError = (error: unknown) => error instanceof ApiError && error.status === 401;
 
+/** POST /v1/auth/logout-all — revoke every token issued before this request. */
+export const revokeAllSessions = (token: string) =>
+  request<{ revoked: boolean; message: string }>("/v1/auth/logout-all", { method: "POST", token, fallback: "Could not revoke active sessions." });
+
 export function isVideoItem(value: unknown): value is VideoItem {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
