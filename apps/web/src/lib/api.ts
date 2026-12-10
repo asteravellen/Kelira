@@ -195,3 +195,30 @@ export const removeVideoFromPlaylist = (id: string, videoId: string, token: stri
 
 export const deletePlaylist = (id: string, token: string) =>
   request<{ deleted: boolean }>(`/v1/playlists/${encodeURIComponent(id)}`, { method: "DELETE", token, fallback: "Could not delete playlist." });
+
+
+export type ReportReason = "SPAM" | "HARASSMENT" | "HATEFUL_CONTENT" | "VIOLENCE" | "SEXUAL_CONTENT" | "COPYRIGHT" | "MISINFORMATION" | "OTHER";
+export type ReportStatus = "PENDING" | "REVIEWED" | "ACTIONED" | "DISMISSED";
+export type ModerationReport = {
+  id: string; reason: ReportReason; details: string; status: ReportStatus; createdAt: string; updatedAt: string;
+  reporter: { id: string; handle: string; displayName: string };
+  video: { id: string; title: string; visibility: string; status: string; creator: Creator };
+  resolvedBy: { id: string; handle: string; displayName: string } | null;
+};
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: "SPAM", label: "Spam or misleading" }, { value: "HARASSMENT", label: "Harassment or bullying" },
+  { value: "HATEFUL_CONTENT", label: "Hateful content" }, { value: "VIOLENCE", label: "Violence or dangerous acts" },
+  { value: "SEXUAL_CONTENT", label: "Sexual content" }, { value: "COPYRIGHT", label: "Copyright concern" },
+  { value: "MISINFORMATION", label: "Misinformation" }, { value: "OTHER", label: "Other" }
+];
+export const reportVideo = (id: string, reason: ReportReason, details: string, token: string) =>
+  request<{ id: string; status: ReportStatus; createdAt: string }>(`/v1/videos/${encodeURIComponent(id)}/report`, { method: "POST", token, body: { reason, details }, fallback: "Could not submit this report." });
+export const fetchModerationReports = (token: string, params: { status?: ReportStatus; limit?: number; offset?: number } = {}, signal?: AbortSignal) => {
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.offset) query.set("offset", String(params.offset));
+  return request<{ items: ModerationReport[]; total: number; limit: number; offset: number }>(`/v1/moderation/reports${query.size ? `?${query}` : ""}`, { token, signal, fallback: "Moderation reports are unavailable." });
+};
+export const updateModerationReport = (id: string, status: Exclude<ReportStatus, "PENDING">, token: string) =>
+  request<{ id: string; status: ReportStatus; resolvedAt: string | null; resolvedById: string | null }>(`/v1/moderation/reports/${encodeURIComponent(id)}`, { method: "PATCH", token, body: { status }, fallback: "Could not update this report." });
