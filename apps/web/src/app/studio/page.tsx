@@ -83,10 +83,17 @@ export default function CreatorStudioPage() {
           : !overview?.items.length ? <div className="studio-empty"><div className="studio-empty-icon"><Film size={25} /></div><h3>Your first upload starts here.</h3><p>Once you upload a video, its processing and publishing status will appear in this workspace.</p><button className="upload-button" onClick={startUpload}><Plus size={17} /> Upload your first video</button></div>
           : <div className="studio-video-list">{overview.items.map((video) => (
             <article className="studio-video-row" key={video.id}>
-              <Link className="studio-thumb" href={video.status === "READY" ? `/watch/${video.id}` : "#"} aria-label={video.status === "READY" ? `Watch ${video.title}` : video.title}>
-                {video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" loading="lazy" /> : <span><Film size={22} /></span>}
-                {video.durationSeconds != null && <small>{Math.floor(video.durationSeconds / 60)}:{String(video.durationSeconds % 60).padStart(2, "0")}</small>}
-              </Link>
+              {video.status === "READY" ? (
+                <Link className="studio-thumb" href={`/watch/${video.id}`} aria-label={`Watch ${video.title}`}>
+                  {video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" loading="lazy" /> : <span><Film size={22} /></span>}
+                  {video.durationSeconds != null && <small>{Math.floor(video.durationSeconds / 60)}:{String(video.durationSeconds % 60).padStart(2, "0")}</small>}
+                </Link>
+              ) : (
+                <div className="studio-thumb" aria-label={`${video.title} — ${statusLabel(video.status)}`}>
+                  {video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" loading="lazy" /> : <span><Film size={22} /></span>}
+                  {video.durationSeconds != null && <small>{Math.floor(video.durationSeconds / 60)}:{String(video.durationSeconds % 60).padStart(2, "0")}</small>}
+                </div>
+              )}
               <div className="studio-video-info">
                 <strong>{video.title}</strong><p>{video.description || "No description"} </p>
                 <div className="studio-video-meta"><span>{formatDate(video.createdAt)}</span><span>Updated {timeAgo(video.updatedAt)}</span></div>
