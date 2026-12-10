@@ -33,6 +33,9 @@ jobs:
       - name: Generate Prisma client
         run: npm run db:generate
 
+      - name: Run automated tests
+        run: npm test
+
       - name: Build all workspaces
         run: npm run build
         env:
