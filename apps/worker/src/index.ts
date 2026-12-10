@@ -6,9 +6,9 @@ import { join, basename } from "node:path";
 import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client, ListObjectsV2Command, DeleteObjectsCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { PrismaClient } from "@prisma/client";
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
 const required=["S3_ENDPOINT","S3_BUCKET","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY","DATABASE_URL"];
@@ -56,8 +56,39 @@ async function processVideo(videoId:string,sourceKey:string){
   console.info("Processed video",videoId,"source",meta.width+"x"+meta.height,"renditions",variants.map(x=>x.height+"p").join(", "));
  }finally{await rm(dir,{recursive:true,force:true});}
 }
-const worker=new Worker("media-processing",async job=>{if(job.name!=="transcode-video")throw new Error(`Unknown media job: ${job.name}`);await processVideo(String(job.data.videoId),String(job.data.sourceKey));},{connection:redis,concurrency:2});
+async function deleteObject(key:string){await s3.send(new DeleteObjectCommand({Bucket:bucket,Key:key}));}
+async function deletePrefix(prefix:string){
+ let token:string|undefined;
+ do{
+  const page=await s3.send(new ListObjectsV2Command({Bucket:bucket,Prefix:prefix,ContinuationToken:token}));
+  const keys=(page.Contents??[]).flatMap(item=>item.Key?[{Key:item.Key}]:[]);
+  if(keys.length)await s3.send(new DeleteObjectsCommand({Bucket:bucket,Delete:{Objects:keys,Quiet:true}}));
+  token=page.IsTruncated?page.NextContinuationToken:undefined;
+ }while(token);
+}
+async function cleanupAbandonedUploads(){
+ const now=Date.now();
+ const uploadingBefore=new Date(now-24*60*60*1000);
+ const failedBefore=new Date(now-7*24*60*60*1000);
+ const abandoned=await prisma.video.findMany({
+  where:{OR:[{status:"UPLOADING",createdAt:{lt:uploadingBefore}},{status:"FAILED",updatedAt:{lt:failedBefore}}]},
+  select:{id:true,status:true,sourceKey:true}
+ });
+ for(const video of abandoned){
+  if(video.sourceKey)await deleteObject(video.sourceKey).catch(error=>console.error("Could not delete abandoned source",video.id,error));
+  await deletePrefix(`processed/${video.id}/`).catch(error=>console.error("Could not delete orphaned renditions",video.id,error));
+  if(video.status==="UPLOADING")await prisma.video.updateMany({where:{id:video.id,status:"UPLOADING"},data:{status:"FAILED"}});
+  console.info("Cleaned abandoned media objects",video.id);
+ }
+}
+const mediaQueue=new Queue("media-processing",{connection:redis});
+await mediaQueue.add("cleanup-abandoned-uploads",{}, {repeat:{every:6*60*60*1000},jobId:"cleanup-abandoned-uploads"});
+const worker=new Worker("media-processing",async job=>{
+ if(job.name==="cleanup-abandoned-uploads"){await cleanupAbandonedUploads();return;}
+ if(job.name!=="transcode-video")throw new Error(`Unknown media job: ${job.name}`);
+ await processVideo(String(job.data.videoId),String(job.data.sourceKey));
+},{connection:redis,concurrency:2});
 worker.on("completed",job=>console.info("Media job completed",job.id));worker.on("failed",async(job,error)=>{console.error("Media job attempt failed",job?.id,error);if(job && job.data?.videoId && job.attemptsMade >= (job.opts.attempts ?? 1))await prisma.video.updateMany({where:{id:String(job.data.videoId),status:"PROCESSING"},data:{status:"FAILED"}});});
-async function shutdown(){await worker.close();await redis.quit();await prisma.$disconnect();process.exit(0);}
+async function shutdown(){await worker.close();await mediaQueue.close();await redis.quit();await prisma.$disconnect();process.exit(0);}
 process.on("SIGINT",()=>void shutdown());process.on("SIGTERM",()=>void shutdown());
 console.info("Kelira FFmpeg HLS worker ready.");
