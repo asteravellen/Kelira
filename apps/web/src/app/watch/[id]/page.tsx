@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Share2, ThumbsUp } from "lucide-react";
+import { ArrowLeft, Bookmark, Share2, ThumbsUp } from "lucide-react";
 import { useApp } from "@/components/AppShell";
 import Comments from "@/components/Comments";
 import HlsPlayer from "@/components/HlsPlayer";
 import { VideoCard } from "@/components/VideoCard";
-import { ApiError, fetchPlayback, fetchVideo, fetchVideos, isAuthError, messageFrom, setLike, setSubscription } from "@/lib/api";
+import { ApiError, fetchPlayback, fetchSavedState, fetchVideo, fetchVideos, isAuthError, messageFrom, recordWatchHistory, setLike, setSavedVideo, setSubscription } from "@/lib/api";
 import type { VideoDetail, VideoItem } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 
@@ -29,6 +29,7 @@ export default function WatchPage() {
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
   const [subscribed, setSubscribed] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [subscriberCount, setSubscriberCount] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -55,6 +56,24 @@ export default function WatchPage() {
       .finally(() => { if (!controller.signal.aborted) setDetailReady(true); });
     return () => controller.abort();
   }, [id, token, reloadKey]);
+
+  useEffect(() => {
+    if (!token) { setSaved(false); return; }
+    const controller = new AbortController();
+    void fetchSavedState(id, token, controller.signal).then(result => setSaved(result.saved)).catch(() => undefined);
+    void recordWatchHistory(id, token).catch(() => undefined);
+    return () => controller.abort();
+  }, [id, token]);
+
+  async function toggleSaved() {
+    if (!token) { openAuth(); return; }
+    if (busy) return;
+    const next = !saved;
+    setBusy(true); setNote(""); setSaved(next);
+    try { const result = await setSavedVideo(id, next, token); setSaved(result.saved); }
+    catch (cause) { setSaved(!next); setNote(messageFrom(cause)); if (isAuthError(cause)) openAuth(); }
+    finally { setBusy(false); }
+  }
 
   useEffect(() => { document.title = video ? `${video.title} — Kelira` : "Watch — Kelira"; }, [video]);
   const longDescription = useMemo(() => (video?.description.length ?? 0) > LONG_DESCRIPTION, [video]);
@@ -120,6 +139,7 @@ export default function WatchPage() {
         <div className="watch-actions">
           {video && <div className="watch-creator"><div className="creator-avatar" aria-hidden="true">{video.creator.displayName.slice(0, 1).toUpperCase()}</div><div><strong>{video.creator.displayName}</strong><span>@{video.creator.handle} · {subscriberCount} {subscriberCount === 1 ? "subscriber" : "subscribers"}</span></div></div>}
           {canSubscribe && <button className={subscribed ? "secondary-button" : "primary-button subscribe"} onClick={() => void toggleSubscribe()} aria-pressed={subscribed}>{subscribed ? "Subscribed" : "Subscribe"}</button>}
+          {video && <button className={`secondary-button${saved ? " active" : ""}`} onClick={() => void toggleSaved()} aria-pressed={saved}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "Saved" : "Save"}</button>}
           {video && <button className={`secondary-button${liked ? " active" : ""}`} onClick={() => void toggleLike()} aria-pressed={liked}><ThumbsUp size={16} fill={liked ? "currentColor" : "none"} /> {likeCount}</button>}
           <button className="secondary-button" onClick={() => void share()}><Share2 size={16} /> Share</button>
         </div>
