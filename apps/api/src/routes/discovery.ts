@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { env } from "../env.js";
 import type { FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
 import type { IdentityLookup } from "../lib/identity.js";
@@ -14,7 +15,7 @@ export function makeDiscoveryRoutes({ prisma, identity, thumbnailUrl }: Deps) {
       if (!(await prisma.video.findFirst({ where: { id, ...PUBLIC }, select: { id: true } }))) return reply.code(404).send({ error: "Video is not available" });
       const viewer = await identity(req.headers.authorization);
       const userAgent = String(req.headers["user-agent"] ?? "").slice(0, 300);
-      const viewerKey = viewer ? "user:" + viewer.id : "anon:" + createHash("sha256").update(req.ip + "|" + userAgent).digest("hex");
+      const viewerKey = viewer ? "user:" + viewer.id : "anon:" + createHmac("sha256", env.JWT_SECRET).update(req.ip + "|" + userAgent).digest("hex");
       const viewDate = new Date().toISOString().slice(0, 10);
       const result = await prisma.videoView.createMany({ data: [{ videoId: id, userId: viewer?.id ?? null, viewerKey, viewDate }], skipDuplicates: true });
       return { counted: result.count === 1 };
