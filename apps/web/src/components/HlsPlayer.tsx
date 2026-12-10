@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type Level = { index: number; height: number };
 const NATIVE_HLS = "application/vnd.apple.mpegurl";
 
-export default function HlsPlayer({ src, poster, title }: { src: string; poster?: string | null; title: string }) {
+export default function HlsPlayer({ src, poster, title, onPlay }: { src: string; poster?: string | null; title: string; onPlay?: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<{ currentLevel: number } | null>(null);
   const [error, setError] = useState("");
@@ -59,7 +59,7 @@ export default function HlsPlayer({ src, poster, title }: { src: string; poster?
     <div className="player-wrap">
       <div className="player-frame">
         <video ref={videoRef} controls playsInline autoPlay poster={poster ?? undefined} aria-label={title}
-          onWaiting={() => setBuffering(true)} onPlaying={() => setBuffering(false)} onCanPlay={() => setBuffering(false)} />
+          onPlay={onPlay} onWaiting={() => setBuffering(true)} onPlaying={() => setBuffering(false)} onCanPlay={() => setBuffering(false)} />
         {buffering && !error && <div className="spinner" aria-hidden="true" />}
         {error && <p className="player-error" role="alert">{error}</p>}
       </div>
