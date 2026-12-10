@@ -218,7 +218,8 @@ export const fetchModerationReports = (token: string, params: { status?: ReportS
   if (params.status) query.set("status", params.status);
   if (params.limit) query.set("limit", String(params.limit));
   if (params.offset) query.set("offset", String(params.offset));
-  return request<{ items: ModerationReport[]; total: number; limit: number; offset: number }>(`/v1/moderation/reports${query.size ? `?${query}` : ""}`, { token, signal, fallback: "Moderation reports are unavailable." });
+  const suffix = query.toString();
+  return request<{ items: ModerationReport[]; total: number; limit: number; offset: number }>(`/v1/moderation/reports${suffix ? `?${suffix}` : ""}`, { token, signal, fallback: "Moderation reports are unavailable." });
 };
 export const updateModerationReport = (id: string, status: Exclude<ReportStatus, "PENDING">, token: string) =>
   request<{ id: string; status: ReportStatus; resolvedAt: string | null; resolvedById: string | null }>(`/v1/moderation/reports/${encodeURIComponent(id)}`, { method: "PATCH", token, body: { status }, fallback: "Could not update this report." });
