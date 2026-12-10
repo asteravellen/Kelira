@@ -37,7 +37,7 @@ test("video reports require authentication", async () => {
 });
 
 test("video report validates reason and rejects duplicate submissions", async () => {
-  const { app } = setup();
+  const { app } = await setup();
   const invalid = await app.inject("POST", "/v1/videos/video-1/report", { headers: { authorization: "Bearer viewer" }, body: { reason: "NOT_A_REASON" } });
   assert.equal(invalid.status, 400);
   const first = await app.inject("POST", "/v1/videos/video-1/report", { headers: { authorization: "Bearer viewer" }, body: { reason: "SPAM", details: "Suspicious link" } });
