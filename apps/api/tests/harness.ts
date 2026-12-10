@@ -5,13 +5,13 @@ type Route = { method: string; parts: string[]; handler: Handler };
 export function makeApp() {
   const routes: Route[] = [];
   const add = (method: string) => (path: string, a: unknown, b?: unknown) => { routes.push({ method, parts: path.split("/").filter(Boolean), handler: (b ?? a) as Handler }); };
-  const app: any = { get: add("GET"), post: add("POST"), put: add("PUT"), delete: add("DELETE") };
+  const app: any = { get: add("GET"), post: add("POST"), put: add("PUT"), patch: add("PATCH"), delete: add("DELETE") };
   return {
     app,
     async register(plugin: (app: any) => Promise<void>, prefix: string) {
       const inner: any = {};
       const sub: Route[] = [];
-      for (const m of ["get", "post", "put", "delete"]) inner[m] = (path: string, a: unknown, b?: unknown) => sub.push({ method: m.toUpperCase(), parts: [...prefix.split("/").filter(Boolean), ...path.split("/").filter(Boolean)], handler: (b ?? a) as Handler });
+      for (const m of ["get", "post", "put", "patch", "delete"]) inner[m] = (path: string, a: unknown, b?: unknown) => sub.push({ method: m.toUpperCase(), parts: [...prefix.split("/").filter(Boolean), ...path.split("/").filter(Boolean)], handler: (b ?? a) as Handler });
       await plugin(inner);
       routes.push(...sub);
     },
