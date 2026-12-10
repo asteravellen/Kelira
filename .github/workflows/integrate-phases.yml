@@ -24,9 +24,11 @@ jobs:
             exit 0
           fi
           mkdir -p /tmp/kelira-import
+          cp .github/workflows/ci.yml /tmp/kelira-original-ci.yml
           unzip -q "$archive" -d /tmp/kelira-import
           test -d /tmp/kelira-import/Kelira-main
           cp -a /tmp/kelira-import/Kelira-main/. .
+          cp /tmp/kelira-original-ci.yml .github/workflows/ci.yml
           rm "$archive"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
