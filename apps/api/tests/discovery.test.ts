@@ -25,7 +25,7 @@ test("Trending ranks globally and paginates after ranking, including older popul
   };
   const app = makeApp();
   await app.register(makeDiscoveryRoutes({
-    prisma, identity: async () => null,
+    prisma, identity: async () => null, jwtSecret: "test-secret-for-discovery",
     thumbnailUrl: async (key) => `https://cdn.example/${key}`
   }), "/v1");
 
