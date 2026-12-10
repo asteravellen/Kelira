@@ -12,3 +12,6 @@ coverage
 .vercel
 .idea
 .vscode
+
+# Generated project archives should not be committed at the repository root.
+Kelira-*.zip
