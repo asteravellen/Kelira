@@ -25,6 +25,7 @@ async function uploadFile(key:string,path:string,type:string){const {stat}=await
 function createReadStream(path:string){return createReadStreamNode(path);}
 import { createReadStream as createReadStreamNode } from "node:fs";
 async function processVideo(videoId:string,sourceKey:string){
+ await deletePrefix(`processed/${videoId}/`);
  const dir=await mkdtemp(join(tmpdir(),"kelira-"));
  try{
   const source=join(dir,"source");const object=await s3.send(new GetObjectCommand({Bucket:bucket,Key:sourceKey}));
