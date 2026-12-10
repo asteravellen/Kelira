@@ -47,5 +47,28 @@ export async function videoRoutes(app:FastifyInstance){
   return reply.header("content-type","application/vnd.apple.mpegurl").header("cache-control","no-store").send(lines.join("\n"));
  });
  app.get("/:id/playback",async(req,reply)=>{const video=await prisma.video.findFirst({where:{id:(req.params as {id:string}).id,status:"READY",visibility:"PUBLIC"}});if(!video?.hlsMasterKey)return reply.code(404).send({error:"Video is not available"});return {videoId:video.id,playbackUrl:`/v1/videos/${video.id}/hls/master.m3u8`,expiresIn:null};});
+ app.get("/mine",async(req,reply)=>{
+  const user=await identity(req.headers.authorization);
+  if(!user)return reply.code(401).send({error:"Authentication required"});
+  if(user.role!=="CREATOR"&&user.role!=="ADMIN")return reply.code(403).send({error:"Creator account required"});
+  const query=req.query as Record<string,unknown>;
+  const {limit,offset}=parsePaging(query);
+  const [videos,total,groups]=await Promise.all([
+   prisma.video.findMany({where:{creatorId:user.id},select:{id:true,title:true,description:true,status:true,visibility:true,thumbnailKey:true,durationSeconds:true,createdAt:true,updatedAt:true},orderBy:[{createdAt:"desc"},{id:"desc"}],skip:offset,take:limit}),
+   prisma.video.count({where:{creatorId:user.id}}),
+   prisma.video.groupBy({by:["status"],where:{creatorId:user.id},_count:{_all:true}})
+  ]);
+  const counts={total,ready:0,processing:0,failed:0,uploading:0,draft:0};
+  for(const group of groups){
+   const key=group.status.toLowerCase() as keyof typeof counts;
+   if(key in counts && key!=="total")counts[key]=group._count._all;
+  }
+  const items=await Promise.all(videos.map(async video=>({
+   id:video.id,title:video.title,description:video.description,status:video.status,visibility:video.visibility,
+   thumbnailUrl:video.thumbnailKey?await getSignedUrl(publicS3,new GetObjectCommand({Bucket:env.S3_BUCKET,Key:video.thumbnailKey}),{expiresIn:3600}):null,
+   durationSeconds:video.durationSeconds,createdAt:video.createdAt,updatedAt:video.updatedAt
+  })));
+  return {items,total,counts};
+ });
  app.get("/",async(req)=>{const query=req.query as Record<string,unknown>;const {limit,offset}=parsePaging(query);const items=await prisma.video.findMany({where:videoWhere(searchTokens(query.q)),select:{id:true,title:true,description:true,thumbnailKey:true,durationSeconds:true,createdAt:true,creator:{select:{handle:true,displayName:true}}},orderBy:[{createdAt:"desc"},{id:"desc"}],skip:offset,take:limit});return Promise.all(items.map(async video=>({id:video.id,title:video.title,description:video.description,thumbnailUrl:video.thumbnailKey?await getSignedUrl(publicS3,new GetObjectCommand({Bucket:env.S3_BUCKET,Key:video.thumbnailKey}),{expiresIn:3600}):null,durationSeconds:video.durationSeconds,createdAt:video.createdAt,creator:video.creator})));});
 }
