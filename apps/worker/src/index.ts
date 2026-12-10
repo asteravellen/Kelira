@@ -57,7 +57,7 @@ async function processVideo(videoId:string,sourceKey:string){
  }finally{await rm(dir,{recursive:true,force:true});}
 }
 const worker=new Worker("media-processing",async job=>{if(job.name!=="transcode-video")throw new Error(`Unknown media job: ${job.name}`);await processVideo(String(job.data.videoId),String(job.data.sourceKey));},{connection:redis,concurrency:2});
-worker.on("completed",job=>console.info("Media job completed",job.id));worker.on("failed",async(job,error)=>{console.error("Media job failed",job?.id,error);if(job?.data?.videoId)await prisma.video.updateMany({where:{id:String(job.data.videoId),status:"PROCESSING"},data:{status:"FAILED"}});});
+worker.on("completed",job=>console.info("Media job completed",job.id));worker.on("failed",async(job,error)=>{console.error("Media job attempt failed",job?.id,error);if(job?.data?.videoId && job.attemptsMade >= (job.opts.attempts ?? 1))await prisma.video.updateMany({where:{id:String(job.data.videoId),status:"PROCESSING"},data:{status:"FAILED"}});});
 async function shutdown(){await worker.close();await redis.quit();await prisma.$disconnect();process.exit(0);}
 process.on("SIGINT",()=>void shutdown());process.on("SIGTERM",()=>void shutdown());
 console.info("Kelira FFmpeg HLS worker ready.");
