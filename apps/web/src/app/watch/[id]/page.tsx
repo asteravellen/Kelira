@@ -93,25 +93,29 @@ export default function WatchPage() {
     finally { setBusy(false); }
   }
 
-  if (playback.status === "error") {
-    return (
-      <div className="empty-state watch-error">
-        <strong>{playback.notFound ? "This video isn’t available" : "Couldn’t load this video"}</strong>
-        <p>{playback.notFound ? "It may be private, still processing, or removed by the creator." : playback.message}</p>
-        <div className="empty-actions">
-          {!playback.notFound && <button className="secondary-button" onClick={() => setReloadKey((n) => n + 1)}>Try again</button>}
-          <Link className="secondary-button" href="/"><ArrowLeft size={16} /> Back to home</Link>
-        </div>
-      </div>
-    );
-  }
-
   const description = video?.description ?? "";
   const canSubscribe = Boolean(video && !video.creator.isSelf && video.creator.handle !== user?.handle);
   return (
     <div className="watch-layout">
       <div className="watch-main">
-        {playback.status === "ready" ? <HlsPlayer src={playback.url} poster={video?.thumbnailUrl} title={video?.title ?? "Video"} /> : <div className="player-wrap"><div className="player-frame"><div className="skeleton player-skel" /><div className="spinner" aria-hidden="true" /></div></div>}
+        {playback.status === "ready" ? (
+          <HlsPlayer src={playback.url} poster={video?.thumbnailUrl} title={video?.title ?? "Video"} />
+        ) : playback.status === "error" ? (
+          <div className="player-wrap">
+            <div className="player-frame player-unavailable">
+              <div className="player-unavailable-content">
+                <strong>{playback.notFound ? "This video isn’t available" : "Playback couldn’t start"}</strong>
+                <p>{playback.notFound ? "It may be private, still processing, or removed by the creator." : playback.message}</p>
+                <div className="empty-actions">
+                  {!playback.notFound && <button className="secondary-button" onClick={() => setReloadKey((n) => n + 1)}>Try again</button>}
+                  <Link className="secondary-button" href="/"><ArrowLeft size={16} /> Back to home</Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="player-wrap"><div className="player-frame"><div className="skeleton player-skel" /><div className="spinner" aria-hidden="true" /></div></div>
+        )}
         <h1 className="watch-title">{video ? video.title : detailReady ? "Video" : <span className="skeleton skeleton-line" style={{ display: "block" }} />}</h1>
         <div className="watch-actions">
           {video && <div className="watch-creator"><div className="creator-avatar" aria-hidden="true">{video.creator.displayName.slice(0, 1).toUpperCase()}</div><div><strong>{video.creator.displayName}</strong><span>@{video.creator.handle} · {subscriberCount} {subscriberCount === 1 ? "subscriber" : "subscribers"}</span></div></div>}
