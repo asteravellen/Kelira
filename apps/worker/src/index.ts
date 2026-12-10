@@ -9,7 +9,7 @@ import { Readable } from "node:stream";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { PrismaClient } from "@prisma/client";
 import { Worker } from "bullmq";
-import IORedis from "ioredis";
+import { Redis } from "ioredis";
 
 const required=["S3_ENDPOINT","S3_BUCKET","S3_ACCESS_KEY_ID","S3_SECRET_ACCESS_KEY","DATABASE_URL"];
 for(const key of required) if(!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
@@ -17,7 +17,7 @@ const bucket=process.env.S3_BUCKET!;
 const credentials={accessKeyId:process.env.S3_ACCESS_KEY_ID!,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY!};
 const s3=new S3Client({region:process.env.S3_REGION??"auto",endpoint:process.env.S3_ENDPOINT,forcePathStyle:true,credentials});
 const prisma=new PrismaClient();
-const redis=new IORedis(process.env.REDIS_URL??"redis://localhost:6379",{maxRetriesPerRequest:null});
+const redis=new Redis(process.env.REDIS_URL??"redis://localhost:6379",{maxRetriesPerRequest:null});
 const profiles=[{height:144,bandwidth:180000,video:"120k"},{height:240,bandwidth:350000,video:"250k"},{height:360,bandwidth:650000,video:"500k"},{height:480,bandwidth:1100000,video:"900k"},{height:720,bandwidth:2500000,video:"2200k"},{height:1080,bandwidth:5000000,video:"4500k"},{height:1440,bandwidth:9000000,video:"8000k"},{height:2160,bandwidth:18000000,video:"16000k"}];
 function run(command:string,args:string[]){return new Promise<void>((resolve,reject)=>{const child=spawn(command,args,{stdio:["ignore","ignore","pipe"]});let stderr="";child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>12000)stderr=stderr.slice(-12000)});child.on("error",reject);child.on("close",code=>code===0?resolve():reject(new Error(`${command} exited ${code}: ${stderr}`)));});}
 async function probe(path:string){return new Promise<{width:number;height:number;duration:number}>((resolve,reject)=>{const child=spawn("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=width,height:format=duration","-of","json",path]);let out="";let err="";child.stdout.on("data",x=>out+=x.toString());child.stderr.on("data",x=>err+=x.toString());child.on("error",reject);child.on("close",code=>{if(code!==0)return reject(new Error(err||"ffprobe failed"));try{const data=JSON.parse(out);const stream=data.streams?.[0];if(!stream?.width||!stream?.height)throw new Error("No video stream found");resolve({width:stream.width,height:stream.height,duration:Number(data.format?.duration??0)});}catch(e){reject(e);}});});}
