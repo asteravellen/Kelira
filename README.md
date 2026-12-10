@@ -1,42 +1,44 @@
 # Kelira
 
-Kelira is an independent video platform project for web, with an Android client planned. The repository is a monorepo containing the Next.js frontend, Fastify API, and background media-processing worker.
+Kelira is an independent, creator-first video platform. This monorepo contains a Next.js web app, Fastify API, PostgreSQL/Prisma data layer, and a Redis/BullMQ + FFmpeg media worker.
 
 ## Product direction
 
-- A calm, creator-first video experience without ads or viewer subscriptions.
-- Public videos can be browsed without signing in; an account is required for social actions and creator tools.
-- Adaptive HLS playback is generated from the uploaded source, up to the source resolution and supported rendition profiles.
-- Download and offline access are not currently exposed as finished product features.
+- A calm video experience without ads or viewer subscriptions.
+- Public videos can be browsed without signing in; accounts are required for social actions and creator tools.
+- Uploaded videos are transcoded to adaptive HLS renditions up to the supported source resolution.
+- The web app is mobile-first and responsive. An Android client is only a scaffold at this stage.
 
-## Current implementation
+## Implemented
 
-### Web app
-- Next.js App Router application with responsive desktop and mobile navigation.
-- Home feed connected to the public video API.
-- Search with server-side query and pagination.
-- Watch page with HLS playback, video details, likes, comments, and creator subscription actions.
-- Email/password registration and login, saved-session validation, creator activation, and video upload UI.
-- Creator upload flow supports MP4, MOV/QuickTime, and WebM, with a 5 GB client-side size check.
+### Web
+- Home feed and server-backed video search.
+- Watch page with HLS playback, quality selection, comments, likes, creator subscriptions, share, save, and add-to-playlist actions.
+- Email/password registration and login, persisted sessions, and server-side session revalidation.
+- Creator activation, Creator Studio, upload progress/error states, and processing status.
+- Library with watch history and saved videos.
+- Trending page using seven-day views, likes, comments, and recency.
+- Private/public playlists, playlist detail pages, and add/remove video controls.
+- Responsive desktop sidebar, mobile navigation, loading/error/empty states.
 
 ### API and media pipeline
-- Fastify API with Prisma and PostgreSQL.
-- JWT-based authentication and role checks.
-- Video listing, search, detail, upload-intent, upload completion, creator profile, likes, comments, and subscriptions endpoints.
-- S3-compatible object storage for source and processed media.
-- Redis + BullMQ worker using FFmpeg/ffprobe to generate HLS renditions and thumbnails.
-- HLS playlists are served through the API so segment URLs can be resolved/refreshed.
+- Fastify API with Zod validation, rate limits, Helmet, CORS, JWT authentication, Argon2 password hashing, and database-backed role checks.
+- Prisma/PostgreSQL models for users, videos, subscriptions, likes, comments, watch history, saved videos, views, and playlists.
+- Video upload intents, signed S3-compatible uploads, server-side object metadata/size validation, and queued processing.
+- BullMQ worker using FFmpeg/ffprobe to generate HLS playlists, segments, and thumbnails.
+- API-served HLS playlists with signed segment URLs.
+- Creator profile metadata, video detail, social actions, library, trending, and playlist endpoints.
 
-### Not implemented yet
-- Trending rankings and view-count analytics.
-- Library/history, saved videos, and playlists.
-- Shorts and live streaming.
-- Full moderation/reporting workflows.
-- A production-ready Android client.
-- Download/offline delivery.
-- Production browser QA and end-to-end verification against live PostgreSQL, Redis, and object storage.
+## Not implemented / not production-verified
 
-Treat this list as the current repository scope, not a promise that every production infrastructure integration is already configured.
+- Shorts, live streaming, and a public creator/channel page with a creator's full video catalogue.
+- Moderation/reporting, copyright takedown, abuse review, and creator analytics beyond the current Studio status counts.
+- Password reset, email verification, OAuth, and token revocation/session management.
+- Multipart/resumable uploads; current upload flow is a single signed PUT with a 5 GB maximum.
+- Production browser QA and end-to-end verification against live PostgreSQL, Redis, object storage, CDN, and FFmpeg infrastructure.
+- A production-ready Android client, downloads, and offline playback.
+
+A green CI build confirms automated tests, Prisma client generation, workspace builds, and web lint only. It does not prove that production infrastructure is configured or that real uploads/playback work in a deployed environment.
 
 ## Repository layout
 
@@ -51,27 +53,28 @@ Treat this list as the current repository scope, not a promise that every produc
 
 Requirements: Node.js 22.6 or newer, npm, and Docker with Docker Compose.
 
-1. Copy `.env.example` to `.env` and replace every placeholder with local values. Set `NEXT_PUBLIC_API_URL` to an API origin reachable by the browser (for local Docker Compose, typically `http://localhost:4000`).
-2. Start the database, Redis, MinIO, API, and worker:
+1. Copy `.env.example` to `.env` and replace the placeholder JWT secret. Set `NEXT_PUBLIC_API_URL` to an API origin reachable by the browser (for local Compose, typically `http://localhost:4000`).
+2. Start PostgreSQL, Redis, MinIO, API, and worker:
 
    ```bash
    docker compose up -d --build
    ```
 
-3. Install dependencies:
+3. Install dependencies and apply database migrations:
 
    ```bash
    npm install
+   npm run db:generate
+   npm run db:migrate
    ```
 
-4. Generate the Prisma client and run the web app:
+4. Start the web app:
 
    ```bash
-   npm run db:generate
    npm run dev
    ```
 
-5. Open the MinIO console at `http://localhost:9001` when using the local Compose stack.
+5. The local MinIO console is available at `http://localhost:9001`.
 
 The API health endpoint is `GET /health` (default local API origin: `http://localhost:4000`).
 
@@ -88,4 +91,4 @@ The API health endpoint is `GET /health` (default local API origin: `http://loca
 
 ## Production note
 
-“Free to use” does not mean infrastructure is cost-free. Object storage, transcoding, database capacity, bandwidth/CDN delivery, and moderation may incur operating costs at scale. Configure and verify these services before accepting real user uploads.
+“Free to use” does not mean infrastructure is cost-free. Object storage, transcoding, database capacity, bandwidth/CDN delivery, and moderation can incur operating costs at scale. Configure, secure, and verify these services before accepting real user uploads.
