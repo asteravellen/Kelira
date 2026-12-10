@@ -24,10 +24,10 @@ export function makeLibraryRoutes({ prisma, identity, thumbnailUrl }: LibraryDep
         }),
         prisma.watchHistory.count({ where: { userId: viewer.id, video: PUBLIC } })
       ]);
-      const items = await Promise.all(rows.map(async row => ({
-        ...row.video, thumbnailUrl: row.video.thumbnailKey ? await thumbnailUrl(row.video.thumbnailKey) : null,
-        watchedAt: row.watchedAt
-      })).then(rows => rows.map(({ thumbnailKey: _key, ...row }) => row)));
+      const items = await Promise.all(rows.map(async row => {
+        const { thumbnailKey, ...video } = row.video;
+        return { ...video, thumbnailUrl: thumbnailKey ? await thumbnailUrl(thumbnailKey) : null, watchedAt: row.watchedAt };
+      }));
       return { items, total };
     });
 
@@ -64,10 +64,10 @@ export function makeLibraryRoutes({ prisma, identity, thumbnailUrl }: LibraryDep
         }),
         prisma.savedVideo.count({ where: { userId: viewer.id, video: PUBLIC } })
       ]);
-      const items = await Promise.all(rows.map(async row => ({
-        ...row.video, thumbnailUrl: row.video.thumbnailKey ? await thumbnailUrl(row.video.thumbnailKey) : null,
-        savedAt: row.createdAt
-      })).then(rows => rows.map(({ thumbnailKey: _key, ...row }) => row)));
+      const items = await Promise.all(rows.map(async row => {
+        const { thumbnailKey, ...video } = row.video;
+        return { ...video, thumbnailUrl: thumbnailKey ? await thumbnailUrl(thumbnailKey) : null, savedAt: row.createdAt };
+      }));
       return { items, total };
     });
 
