@@ -52,7 +52,6 @@ function SoonItem({ icon, label }: { icon: ReactNode; label: string }) {
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
@@ -206,7 +205,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <SoonItem icon={<Flame size={18} />} label="Trending" />
             <div className="nav-label">YOUR SPACE</div>
             <NavLink href="/library" active={pathname === "/library"} icon={<Library size={18} />} label="Library" />
-            <NavLink href="/library?tab=saved" active={pathname === "/library" && searchParams.get("tab") === "saved"} icon={<Bookmark size={18} />} label="Saved videos" />
+            <NavLink href="/library?tab=saved" active={false} icon={<Bookmark size={18} />} label="Saved videos" />
             <SoonItem icon={<ListVideo size={18} />} label="Playlists" />
             <div className="nav-label">CREATE</div>
             <NavLink href="/studio" active={pathname.startsWith("/studio")} icon={<Video size={18} />} label="Creator Studio" />
