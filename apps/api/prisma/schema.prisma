@@ -46,6 +46,7 @@ model Video {
   visibility      String      @default("PUBLIC")
   status          VideoStatus @default(DRAFT)
   sourceKey       String?
+  expectedFileSize BigInt?
   hlsMasterKey    String?
   thumbnailKey    String?
   allowDownload   Boolean     @default(false)
