@@ -208,7 +208,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <SoonItem icon={<Bookmark size={18} />} label="Saved videos" />
             <SoonItem icon={<ListVideo size={18} />} label="Playlists" />
             <div className="nav-label">CREATE</div>
-            <button className="nav-item nav-button" onClick={startUpload}><Video size={18} /><span className="nav-text">Creator Studio</span></button>
+            <NavLink href="/studio" active={pathname.startsWith("/studio")} icon={<Video size={18} />} label="Creator Studio" />
             <div className="sidebar-note"><ShieldCheck size={17} style={{ verticalAlign: "middle", marginRight: 6 }} /> A calmer place for videos. No ads, no subscriptions — just creators and their work.</div>
           </aside>
           <main className="main" id="main">{children}</main>
@@ -216,7 +216,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <nav className="bottom-nav" aria-label="Primary">
           <Link className={onHome ? "active" : ""} href="/"><Home size={19} />Home</Link>
           <Link className={onSearch ? "active" : ""} href="/search"><Search size={19} />Search</Link>
-          <button onClick={startUpload}><Plus size={19} />Studio</button>
+          <Link className={pathname.startsWith("/studio") ? "active" : ""} href="/studio"><Plus size={19} />Studio</Link>
           <button onClick={accountAction}><LogIn size={19} />{user ? "Account" : "Sign in"}</button>
         </nav>
 
