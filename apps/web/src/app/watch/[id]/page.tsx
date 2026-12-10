@@ -8,7 +8,7 @@ import { useApp } from "@/components/AppShell";
 import Comments from "@/components/Comments";
 import HlsPlayer from "@/components/HlsPlayer";
 import { VideoCard } from "@/components/VideoCard";
-import { ApiError, fetchPlayback, fetchSavedState, fetchVideo, fetchVideos, isAuthError, messageFrom, recordWatchHistory, setLike, setSavedVideo, setSubscription } from "@/lib/api";
+import { ApiError, fetchPlayback, fetchSavedState, fetchVideo, fetchVideos, isAuthError, messageFrom, recordWatchHistory, recordVideoView, setLike, setSavedVideo, setSubscription } from "@/lib/api";
 import type { VideoDetail, VideoItem } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 
@@ -118,7 +118,7 @@ export default function WatchPage() {
     <div className="watch-layout">
       <div className="watch-main">
         {playback.status === "ready" ? (
-          <HlsPlayer src={playback.url} poster={video?.thumbnailUrl} title={video?.title ?? "Video"} />
+          <HlsPlayer src={playback.url} poster={video?.thumbnailUrl} title={video?.title ?? "Video"} onPlay={() => { void recordVideoView(id, token || undefined).catch(() => undefined); }} />
         ) : playback.status === "error" ? (
           <div className="player-wrap">
             <div className="player-frame player-unavailable">
