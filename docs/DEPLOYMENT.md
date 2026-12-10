@@ -29,6 +29,6 @@ The web app can deploy independently of the API and worker (set `NEXT_PUBLIC_API
 - Run `npm run build` on the target Node.js runtime.
 - Configure HTTPS and the canonical public URL.
 - Configure the platform liveness probe to `/health` and readiness probe to `/ready`; readiness requires PostgreSQL and Redis to respond.
-- Apply all migrations before deploying the API. The auth token-version migration enables global session revocation; existing tokens remain valid until a user revokes sessions or they expire.
+- Apply all migrations before deploying the API. The auth token-version migration enables global session revocation. Authenticated clients can call `POST /v1/auth/logout-all` to revoke all existing sessions for that account; clients should then clear their locally stored token and sign in again. Existing tokens remain valid until revoked or expired.
 - Add monitoring, structured logs, health checks, backups, and error reporting.
 - Configure object storage, database, queue, and CDN before enabling real uploads.
