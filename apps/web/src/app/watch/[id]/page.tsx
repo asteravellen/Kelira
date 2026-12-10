@@ -66,7 +66,6 @@ export default function WatchPage() {
     if (!token) { setSaved(false); return; }
     const controller = new AbortController();
     void fetchSavedState(id, token, controller.signal).then(result => setSaved(result.saved)).catch(() => undefined);
-    void recordWatchHistory(id, token).catch(() => undefined);
     return () => controller.abort();
   }, [id, token]);
 
@@ -140,7 +139,7 @@ export default function WatchPage() {
     <div className="watch-layout">
       <div className="watch-main">
         {playback.status === "ready" ? (
-          <HlsPlayer src={playback.url} poster={video?.thumbnailUrl} title={video?.title ?? "Video"} onPlay={() => { void recordVideoView(id, token || undefined).catch(() => undefined); }} />
+          <HlsPlayer src={playback.url} poster={video?.thumbnailUrl} title={video?.title ?? "Video"} onPlay={() => { if (token) void recordWatchHistory(id, token).catch(() => undefined); void recordVideoView(id, token || undefined).then(result => { if (result.counted) setVideo(current => current ? { ...current, viewCount: current.viewCount + 1 } : current); }).catch(() => undefined); }} />
         ) : playback.status === "error" ? (
           <div className="player-wrap">
             <div className="player-frame player-unavailable">
