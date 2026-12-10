@@ -71,6 +71,14 @@ export function makeLibraryRoutes({ prisma, identity, thumbnailUrl }: LibraryDep
       return { items, total };
     });
 
+    app.get("/saved/:videoId", async (req, reply) => {
+      const viewer = await identity(req.headers.authorization);
+      if (!viewer) return reply.code(401).send({ error: "Authentication required" });
+      const videoId = (req.params as { videoId: string }).videoId;
+      const saved = await prisma.savedVideo.findUnique({ where: { userId_videoId: { userId: viewer.id, videoId } }, select: { id: true } });
+      return { saved: Boolean(saved) };
+    });
+
     app.put("/saved/:videoId", limited(60), async (req, reply) => {
       const viewer = await identity(req.headers.authorization);
       if (!viewer) return reply.code(401).send({ error: "Authentication required" });
