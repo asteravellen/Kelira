@@ -583,3 +583,8 @@ body {
  .watch-playlist-picker select { min-width:0; width:100%; }
  .playlist-video-item .video-card.row .thumb { width:116px; }
 }
+
+@media(max-width:760px) {
+  .bottom-nav a,.bottom-nav button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; flex:1; padding:0; border:0; background:transparent; color:var(--muted); font-size:9px; font-weight:700; white-space:nowrap; }
+  .bottom-nav a.active,.bottom-nav button:hover { color:var(--accent); }
+}
