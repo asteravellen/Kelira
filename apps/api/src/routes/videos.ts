@@ -18,6 +18,37 @@ export async function videoRoutes(app:FastifyInstance){
  app.addHook("onClose",async()=>{await mediaQueue.close();await redis.quit();});
  app.post("/upload-intent",async(req,reply)=>{const user=await identity(req.headers.authorization);if(!user)return reply.code(401).send({error:"Authentication required"});const body=z.object({title:z.string().min(1).max(120),description:z.string().max(5000).optional(),contentType:z.enum(["video/mp4","video/quicktime","video/webm"]),allowDownload:z.boolean().default(false),fileSize:z.number().int().positive().max(MAX_UPLOAD_BYTES)}).safeParse(req.body);if(!body.success)return reply.code(400).send({error:"Invalid upload request"});if(user.role!=="CREATOR"&&user.role!=="ADMIN")return reply.code(403).send({error:"Creator account required"});const upload=await createVideoUploadUrl(user.id,body.data.contentType);const video=await prisma.video.create({data:{creatorId:user.id,title:body.data.title,description:body.data.description??"",allowDownload:body.data.allowDownload,status:"UPLOADING",sourceKey:upload.key,expectedFileSize:body.data.fileSize==null?null:BigInt(body.data.fileSize)}});return reply.code(201).send({videoId:video.id,uploadUrl:upload.url,expiresIn:900});});
  app.post("/:id/complete-upload",async(req,reply)=>{const user=await identity(req.headers.authorization);if(!user)return reply.code(401).send({error:"Authentication required"});const video=await prisma.video.findFirst({where:{id:(req.params as {id:string}).id,creatorId:user.id}});if(video?.status==="PROCESSING")return {videoId:video.id,status:"PROCESSING"};if(video?.status==="READY")return {videoId:video.id,status:"READY"};if(!video||video.status!=="UPLOADING"||!video.sourceKey)return reply.code(404).send({error:"Upload not found or is no longer completable"});let head;try{head=await s3.send(new HeadObjectCommand({Bucket:env.S3_BUCKET,Key:video.sourceKey}));}catch{return reply.code(409).send({error:"Uploaded object is not available yet"});}const check=checkUploadedObject({contentLength:head.ContentLength,contentType:head.ContentType,expectedContentLength:video.expectedFileSize==null?null:Number(video.expectedFileSize)});if(!check.ok){await s3.send(new DeleteObjectCommand({Bucket:env.S3_BUCKET,Key:video.sourceKey})).catch(()=>undefined);await prisma.video.update({where:{id:video.id},data:{status:"FAILED"}});return reply.code(check.status).send({error:check.error});}const claimed=await prisma.video.updateMany({where:{id:video.id,status:"UPLOADING"},data:{status:"PROCESSING"}});if(claimed.count===0){const latest=await prisma.video.findFirst({where:{id:video.id,creatorId:user.id}});if(latest?.status==="PROCESSING"||latest?.status==="READY")return {videoId:video.id,status:latest.status};return reply.code(409).send({error:"Upload state changed. Refresh your creator studio and try again."});}try{await mediaQueue.add("transcode-video",{videoId:video.id,sourceKey:video.sourceKey},{jobId:video.id,attempts:3,backoff:{type:"exponential",delay:30_000},removeOnComplete:100,removeOnFail:500});}catch(error){await prisma.video.updateMany({where:{id:video.id,status:"PROCESSING"},data:{status:"UPLOADING"}});req.log.error({err:error,videoId:video.id},"Could not queue video processing");return reply.code(503).send({error:"Upload is stored, but the processing queue is unavailable. Retry processing without uploading the file again."});}return {videoId:video.id,status:"PROCESSING"};});
+ app.post("/:id/retry-processing",{config:{rateLimit:{max:5,timeWindow:"1 minute"}}},async(req,reply)=>{
+  const user=await identity(req.headers.authorization);
+  if(!user)return reply.code(401).send({error:"Authentication required"});
+  if(user.role!=="CREATOR"&&user.role!=="ADMIN")return reply.code(403).send({error:"Creator account required"});
+  const id=(req.params as {id:string}).id;
+  const video=await prisma.video.findFirst({where:{id,creatorId:user.id}});
+  if(!video)return reply.code(404).send({error:"Video not found"});
+  if(video.status==="PROCESSING")return {videoId:video.id,status:"PROCESSING"};
+  if(video.status==="READY")return {videoId:video.id,status:"READY"};
+  if(video.status!=="FAILED")return reply.code(409).send({error:"Only failed videos can be retried."});
+  if(!video.sourceKey)return reply.code(410).send({error:"The original upload is no longer stored. Upload the video again."});
+  let head;
+  try{head=await s3.send(new HeadObjectCommand({Bucket:env.S3_BUCKET,Key:video.sourceKey}));}
+  catch{return reply.code(410).send({error:"The original upload is no longer available in storage. Upload the video again."});}
+  const check=checkUploadedObject({contentLength:head.ContentLength,contentType:head.ContentType,expectedContentLength:video.expectedFileSize==null?null:Number(video.expectedFileSize)});
+  if(!check.ok)return reply.code(check.status).send({error:check.error});
+  const claimed=await prisma.video.updateMany({where:{id:video.id,status:"FAILED",sourceKey:video.sourceKey},data:{status:"PROCESSING"}});
+  if(claimed.count===0){
+   const latest=await prisma.video.findFirst({where:{id:video.id,creatorId:user.id}});
+   if(latest?.status==="PROCESSING"||latest?.status==="READY")return {videoId:video.id,status:latest.status};
+   return reply.code(409).send({error:"Video state changed. Refresh Creator Studio and try again."});
+  }
+  try{
+   await mediaQueue.add("transcode-video",{videoId:video.id,sourceKey:video.sourceKey},{jobId:`retry-${video.id}-${Date.now()}`,attempts:3,backoff:{type:"exponential",delay:30_000},removeOnComplete:100,removeOnFail:500});
+  }catch(error){
+   await prisma.video.updateMany({where:{id:video.id,status:"PROCESSING"},data:{status:"FAILED"}});
+   req.log.error({err:error,videoId:video.id},"Could not queue video processing retry");
+   return reply.code(503).send({error:"Could not queue processing. Your original upload is still stored; try again."});
+  }
+  return {videoId:video.id,status:"PROCESSING",retried:true};
+ });
  app.get("/:id/hls/master.m3u8",async(req,reply)=>{
   const video=await prisma.video.findFirst({where:{id:(req.params as {id:string}).id,status:"READY",visibility:"PUBLIC"}});
   if(!video?.hlsMasterKey)return reply.code(404).send({error:"Video is not available"});
