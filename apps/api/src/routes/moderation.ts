@@ -32,7 +32,7 @@ export function makeModerationRoutes({ prisma, identity }: ModerationDeps) {
       }
     });
 
-    app.get("/reports", limit(60), async (req, reply) => {
+    app.get("/moderation/reports", limit(60), async (req, reply) => {
       const viewer = await identity(req.headers.authorization);
       if (!viewer) return reply.code(401).send({ error: "Authentication required" });
       if (viewer.role !== "ADMIN") return reply.code(403).send({ error: "Administrator access required" });
@@ -54,7 +54,7 @@ export function makeModerationRoutes({ prisma, identity }: ModerationDeps) {
       return { items, total, limit: take, offset: skip };
     });
 
-    app.patch("/reports/:id", limit(30), async (req, reply) => {
+    app.patch("/moderation/reports/:id", limit(30), async (req, reply) => {
       const viewer = await identity(req.headers.authorization);
       if (!viewer) return reply.code(401).send({ error: "Authentication required" });
       if (viewer.role !== "ADMIN") return reply.code(403).send({ error: "Administrator access required" });
