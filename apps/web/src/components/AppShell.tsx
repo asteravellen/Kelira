@@ -164,9 +164,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
       if (!intentResponse.ok) throw new Error(intent.error || "Could not start upload");
       const putResponse = await fetch(intent.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
       if (!putResponse.ok) throw new Error(`Storage upload failed (${putResponse.status}). Check bucket CORS and upload URL configuration.`);
+      setPendingUploadId(intent.videoId);
       const completeResponse = await fetch(`${API}/v1/videos/${intent.videoId}/complete-upload`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
       const complete = await completeResponse.json();
-      if (!completeResponse.ok) { if (completeResponse.status === 503) setPendingUploadId(intent.videoId); throw new Error(complete.error || "Upload was received but could not be queued"); }
+      if (!completeResponse.ok) throw new Error(complete.error || "Upload was received but could not be queued");
       setPendingUploadId(""); setUploadOpen(false); setNotice("Upload received. Your video is processing and will appear after transcoding.");
     } catch (cause) { setError(messageFrom(cause)); }
     finally { setBusy(false); }
