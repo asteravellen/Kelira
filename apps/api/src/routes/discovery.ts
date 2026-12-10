@@ -34,9 +34,9 @@ export function makeDiscoveryRoutes({ prisma, identity, thumbnailUrl }: Deps) {
         prisma.videoLike.groupBy({ by: ["videoId"], where: { videoId: { in: ids }, createdAt: { gte: since } }, _count: { _all: true } }),
         prisma.comment.groupBy({ by: ["videoId"], where: { videoId: { in: ids }, createdAt: { gte: since } }, _count: { _all: true } })
       ]);
-      const viewCounts = new Map(views.map(row => [row.videoId, row._count._all]));
-      const likeCounts = new Map(likes.map(row => [row.videoId, row._count._all]));
-      const commentCounts = new Map(comments.map(row => [row.videoId, row._count._all]));
+      const viewCounts = new Map<string, number>(views.map(row => [row.videoId, row._count._all] as [string, number]));
+      const likeCounts = new Map<string, number>(likes.map(row => [row.videoId, row._count._all] as [string, number]));
+      const commentCounts = new Map<string, number>(comments.map(row => [row.videoId, row._count._all] as [string, number]));
       const ranked = candidates.map(video => {
         const viewCount = viewCounts.get(video.id) ?? 0;
         const likeCount = likeCounts.get(video.id) ?? 0;
