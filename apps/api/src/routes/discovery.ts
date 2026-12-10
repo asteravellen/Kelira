@@ -23,7 +23,7 @@ export function makeDiscoveryRoutes({ prisma, identity, thumbnailUrl }: Deps) {
 
     app.get("/trending", async (req) => {
       const query = req.query as Record<string, unknown>;
-      const limit = typeof query.limit === "string" && /^\\d+$/.test(query.limit) ? Math.min(Math.max(Number(query.limit), 1), 48) : 24;
+      const limit = typeof query.limit === "string" && /^\d+$/.test(query.limit) ? Math.min(Math.max(Number(query.limit), 1), 48) : 24;
       const offset = typeof query.offset === "string" && /^\\d+$/.test(query.offset) ? Math.min(Number(query.offset), 10000) : 0;
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       const candidates = await prisma.video.findMany({ where: PUBLIC, take: 120, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true, title: true, description: true, thumbnailKey: true, durationSeconds: true, createdAt: true, creator: { select: { handle: true, displayName: true } } } });
