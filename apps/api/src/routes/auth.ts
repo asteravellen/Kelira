@@ -32,6 +32,13 @@ export async function authRoutes(app:FastifyInstance) {
   if(!user||!(await argon2.verify(user.passwordHash,parsed.data.password)))return reply.code(401).send({error:"Invalid email or password"});
   return {token:await issueToken(user),user:publicUser(user)};
  });
+ app.get("/me",async(req,reply)=>{
+  const viewer=await makeIdentity(prisma)(req.headers.authorization);
+  if(!viewer)return reply.code(401).send({error:"Authentication required"});
+  const user=await prisma.user.findUnique({where:{id:viewer.id},select:{id:true,email:true,handle:true,displayName:true,role:true}});
+  if(!user)return reply.code(401).send({error:"Authentication required"});
+  return {user:publicUser(user)};
+ });
  app.post("/become-creator",limit(10),async(req,reply)=>{
   const viewer=await makeIdentity(prisma)(req.headers.authorization);
   if(!viewer)return reply.code(401).send({error:"Authentication required"});
