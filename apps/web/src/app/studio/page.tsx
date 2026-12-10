@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, CircleAlert, Clock3, Film, LoaderCircle, Plus, RefreshCw, UploadCloud } from "lucide-react";
 import { useApp } from "@/components/AppShell";
-import { fetchStudioVideos, isAuthError, messageFrom } from "@/lib/api";
+import { fetchStudioVideos, isAuthError, messageFrom, retryVideoProcessing } from "@/lib/api";
 import type { StudioOverview, StudioVideo } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 
@@ -26,6 +26,7 @@ export default function CreatorStudioPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [offset, setOffset] = useState(0);
+  const [retryingId, setRetryingId] = useState("");
 
   const creatorEnabled = user?.role === "CREATOR" || user?.role === "ADMIN";
 
@@ -47,6 +48,21 @@ export default function CreatorStudioPage() {
       setRefreshing(false);
     }
   }, [token, creatorEnabled, openAuth]);
+
+  async function retryFailedVideo(videoId: string) {
+    if (!token || retryingId) return;
+    setRetryingId(videoId);
+    setError("");
+    try {
+      await retryVideoProcessing(videoId, token);
+      await load(false);
+    } catch (cause) {
+      setError(messageFrom(cause));
+      if (isAuthError(cause)) openAuth();
+    } finally {
+      setRetryingId("");
+    }
+  }
 
   useEffect(() => { void load(false); }, [load]);
 
@@ -100,6 +116,7 @@ export default function CreatorStudioPage() {
               </div>
               <div className="studio-video-state"><span className={`studio-status status-${video.status.toLowerCase()}`}><i />{statusLabel(video.status)}</span><span className="studio-visibility">{video.visibility.toLowerCase()}</span></div>
               {video.status === "READY" && <Link className="studio-open" href={`/watch/${video.id}`} aria-label="Open video"><ArrowUpRight size={18} /></Link>}
+              {video.status === "FAILED" && <button className="secondary-button" type="button" disabled={Boolean(retryingId)} onClick={() => void retryFailedVideo(video.id)} aria-label={`Retry processing ${video.title}`}><RefreshCw size={15} className={retryingId === video.id ? "spin-icon" : ""} /> {retryingId === video.id ? "Retrying…" : "Retry processing"}</button>}
             </article>
           ))}</div>}
         {overview && overview.items.length < overview.total && <button className="secondary-button studio-load-more" disabled={refreshing} onClick={() => { const nextOffset = offset + PAGE_SIZE; setOffset(nextOffset); void load(true, nextOffset); }}><Clock3 size={15} /> {refreshing ? "Loading…" : "Load more videos"}</button>}
