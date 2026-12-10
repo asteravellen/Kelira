@@ -126,3 +126,32 @@ export const postComment = (id: string, body: string, token: string) =>
 
 export const deleteComment = (id: string, commentId: string, token: string) =>
   request<{ deleted: boolean }>(`/v1/videos/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, { method: "DELETE", token, fallback: "Could not delete the comment." });
+
+
+export type LibraryVideo = VideoItem & { watchedAt?: string; savedAt?: string };
+export type LibraryPage = { items: LibraryVideo[]; total: number };
+
+function libraryQuery(params: { limit?: number; offset?: number } = {}) {
+  const query = new URLSearchParams();
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.offset) query.set("offset", String(params.offset));
+  return query.toString();
+}
+
+export const fetchWatchHistory = (token: string, params: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+  request<LibraryPage>(`/v1/library/history${libraryQuery(params) ? `?${libraryQuery(params)}` : ""}`, { token, signal, fallback: "Watch history is unavailable." });
+
+export const recordWatchHistory = (videoId: string, token: string) =>
+  request<{ recorded: boolean }>(`/v1/library/history/${encodeURIComponent(videoId)}`, { method: "POST", token, fallback: "Could not update watch history." });
+
+export const clearWatchHistory = (token: string) =>
+  request<{ cleared: boolean; deleted: number }>("/v1/library/history", { method: "DELETE", token, fallback: "Could not clear watch history." });
+
+export const fetchSavedVideos = (token: string, params: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+  request<LibraryPage>(`/v1/library/saved${libraryQuery(params) ? `?${libraryQuery(params)}` : ""}`, { token, signal, fallback: "Saved videos are unavailable." });
+
+export const fetchSavedState = (videoId: string, token: string, signal?: AbortSignal) =>
+  request<{ saved: boolean }>(`/v1/library/saved/${encodeURIComponent(videoId)}`, { token, signal, fallback: "Could not check saved state." });
+
+export const setSavedVideo = (videoId: string, saved: boolean, token: string) =>
+  request<{ saved: boolean }>(`/v1/library/saved/${encodeURIComponent(videoId)}`, { method: saved ? "PUT" : "DELETE", token, fallback: "Could not update saved videos." });
