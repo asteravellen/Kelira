@@ -15,7 +15,7 @@ export function makeVideoSocialRoutes({ prisma, identity, thumbnailUrl }: Social
       const id = (req.params as { id: string }).id;
       const video = await prisma.video.findFirst({
         where: { id, ...PUBLIC },
-        select: { id: true, title: true, description: true, thumbnailKey: true, durationSeconds: true, createdAt: true, creatorId: true, creator: { select: { handle: true, displayName: true } }, _count: { select: { likes: true, comments: true } } }
+        select: { id: true, title: true, description: true, thumbnailKey: true, durationSeconds: true, createdAt: true, creatorId: true, creator: { select: { handle: true, displayName: true } }, _count: { select: { likes: true, comments: true, views: true } } }
       });
       if (!video) return reply.code(404).send({ error: "Video is not available" });
       const viewer = await identity(req.headers.authorization);
@@ -29,7 +29,7 @@ export function makeVideoSocialRoutes({ prisma, identity, thumbnailUrl }: Social
         thumbnailUrl: video.thumbnailKey ? await thumbnailUrl(video.thumbnailKey) : null,
         durationSeconds: video.durationSeconds, createdAt: video.createdAt,
         creator: { handle: video.creator.handle, displayName: video.creator.displayName, subscriberCount, isSelf: viewer?.id === video.creatorId },
-        likeCount: video._count.likes, commentCount: video._count.comments,
+        likeCount: video._count.likes, commentCount: video._count.comments, viewCount: video._count.views,
         viewer: viewer ? { liked: Boolean(liked), subscribed: Boolean(subscribed) } : null
       };
     });
