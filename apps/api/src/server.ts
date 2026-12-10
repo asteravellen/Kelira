@@ -17,7 +17,7 @@ import { signedThumbnailUrl } from "./lib/storage.js";
 export const prisma=new PrismaClient();
 const app=Fastify({logger:true,bodyLimit:1024*1024});
 await app.register(helmet);
-await app.register(cors,{origin:env.APP_ORIGIN,credentials:true,methods:["GET","HEAD","POST","PUT","DELETE","OPTIONS"]});
+await app.register(cors,{origin:env.APP_ORIGIN,credentials:true,methods:["GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"]});
 await app.register(rateLimit,{max:120,timeWindow:"1 minute"});
 app.get("/health",async()=>({status:"ok",service:"kelira-api"}));
 app.get("/ready",async(_req,reply)=>{try{await prisma.$queryRaw`SELECT 1`;await redis.ping();return {status:"ready",checks:{database:"ok",redis:"ok"}};}catch(error){app.log.error({err:error},"Readiness check failed");return reply.code(503).send({status:"not_ready"});}});
