@@ -29,7 +29,12 @@ export default function WatchPage() {
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
   const [subscribed, setSubscribed] = useState(false);
-  const [saved, setSaved] = useState(false);\n  const [playlistPickerOpen, setPlaylistPickerOpen] = useState(false);\n  const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);\n  const [selectedPlaylistId, setSelectedPlaylistId] = useState("");\n  const [playlistBusy, setPlaylistBusy] = useState(false);\n  const [playlistNote, setPlaylistNote] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [playlistPickerOpen, setPlaylistPickerOpen] = useState(false);
+  const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState("");
+  const [playlistBusy, setPlaylistBusy] = useState(false);
+  const [playlistNote, setPlaylistNote] = useState("");
   const [subscriberCount, setSubscriberCount] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -156,11 +161,13 @@ export default function WatchPage() {
         <div className="watch-actions">
           {video && <div className="watch-creator"><div className="creator-avatar" aria-hidden="true">{video.creator.displayName.slice(0, 1).toUpperCase()}</div><div><strong>{video.creator.displayName}</strong><span>@{video.creator.handle} · {subscriberCount} {subscriberCount === 1 ? "subscriber" : "subscribers"}</span></div></div>}
           {canSubscribe && <button className={subscribed ? "secondary-button" : "primary-button subscribe"} onClick={() => void toggleSubscribe()} aria-pressed={subscribed}>{subscribed ? "Subscribed" : "Subscribe"}</button>}
-          {video && <button className="secondary-button" onClick={() => void openPlaylistPicker()}><ListVideo size={16}/> Add to playlist</button>}\n          {video && <button className={`secondary-button${saved ? " active" : ""}`} onClick={() => void toggleSaved()} aria-pressed={saved}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "Saved" : "Save"}</button>}
+          {video && <button className="secondary-button" onClick={() => void openPlaylistPicker()}><ListVideo size={16}/> Add to playlist</button>}
+          {video && <button className={`secondary-button${saved ? " active" : ""}`} onClick={() => void toggleSaved()} aria-pressed={saved}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "Saved" : "Save"}</button>}
           {video && <button className={`secondary-button${liked ? " active" : ""}`} onClick={() => void toggleLike()} aria-pressed={liked}><ThumbsUp size={16} fill={liked ? "currentColor" : "none"} /> {likeCount}</button>}
           <button className="secondary-button" onClick={() => void share()}><Share2 size={16} /> Share</button>
         </div>
-        {note && <p className="share-note" role="status">{note}</p>}\n        {playlistPickerOpen && <section className="watch-playlist-picker" aria-label="Add video to playlist">
+        {note && <p className="share-note" role="status">{note}</p>}
+        {playlistPickerOpen && <section className="watch-playlist-picker" aria-label="Add video to playlist">
           <div><strong>Add to a playlist</strong><Link href="/playlists">Manage playlists <Plus size={13}/></Link></div>
           {playlists.length ? <><select value={selectedPlaylistId} onChange={event => setSelectedPlaylistId(event.target.value)} aria-label="Choose playlist">{playlists.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select><button className="primary-button" onClick={() => void addToPlaylist()} disabled={playlistBusy || !selectedPlaylistId}>{playlistBusy ? "Adding…" : "Add video"}</button></> : <p>Create a playlist first to collect videos. <Link href="/playlists">Create playlist</Link></p>}
           {playlistNote && <small role="status">{playlistNote}</small>}
