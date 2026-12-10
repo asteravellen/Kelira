@@ -18,7 +18,8 @@
     "build:api": "npm run build --workspace @kelira/api",
     "build:worker": "npm run build --workspace @kelira/worker",
     "start": "npm run start --workspace @kelira/web",
-    "lint": "npm run lint --workspace @kelira/web"
+    "lint": "npm run lint --workspace @kelira/web",
+    "test": "node --test --experimental-strip-types \"tests/*.test.mjs\" \"apps/web/tests/*.test.ts\" \"apps/api/tests/*.test.ts\""
   },
   "engines": {
     "node": ">=20.9.0"

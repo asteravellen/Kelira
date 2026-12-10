@@ -1,0 +1,141 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Share2, ThumbsUp } from "lucide-react";
+import { useApp } from "@/components/AppShell";
+import Comments from "@/components/Comments";
+import HlsPlayer from "@/components/HlsPlayer";
+import { VideoCard } from "@/components/VideoCard";
+import { ApiError, fetchPlayback, fetchVideo, fetchVideos, isAuthError, messageFrom, setLike, setSubscription } from "@/lib/api";
+import type { VideoDetail, VideoItem } from "@/lib/api";
+import { timeAgo } from "@/lib/format";
+
+type Playback = { status: "loading" } | { status: "ready"; url: string } | { status: "error"; message: string; notFound: boolean };
+const LONG_DESCRIPTION = 220;
+
+export default function WatchPage() {
+  const id = useParams<{ id: string }>().id;
+  const { user, token, openAuth } = useApp();
+  const [playback, setPlayback] = useState<Playback>({ status: "loading" });
+  const [video, setVideo] = useState<VideoDetail | null>(null);
+  const [related, setRelated] = useState<VideoItem[]>([]);
+  const [detailReady, setDetailReady] = useState(false);
+  const [relatedReady, setRelatedReady] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [note, setNote] = useState("");
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(0);
+  const [subscribed, setSubscribed] = useState(false);
+  const [subscriberCount, setSubscriberCount] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setPlayback({ status: "loading" }); setRelatedReady(false); setExpanded(false); setNote("");
+    fetchPlayback(id, signal)
+      .then((url) => setPlayback({ status: "ready", url }))
+      .catch((cause) => { if (!signal.aborted) setPlayback({ status: "error", message: messageFrom(cause), notFound: cause instanceof ApiError && cause.status === 404 }); });
+    fetchVideos({ limit: 13 }, signal)
+      .then((items) => setRelated(items.filter((item) => item.id !== id).slice(0, 12)))
+      .catch(() => { if (!signal.aborted) setRelated([]); })
+      .finally(() => { if (!signal.aborted) setRelatedReady(true); });
+    return () => controller.abort();
+  }, [id, reloadKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setDetailReady(false);
+    fetchVideo(id, token || undefined, controller.signal)
+      .then((detail) => { setVideo(detail); setLiked(Boolean(detail.viewer?.liked)); setLikeCount(detail.likeCount); setSubscribed(Boolean(detail.viewer?.subscribed)); setSubscriberCount(detail.creator.subscriberCount); })
+      .catch(() => { if (!controller.signal.aborted) setVideo(null); })
+      .finally(() => { if (!controller.signal.aborted) setDetailReady(true); });
+    return () => controller.abort();
+  }, [id, token, reloadKey]);
+
+  useEffect(() => { document.title = video ? `${video.title} — Kelira` : "Watch — Kelira"; }, [video]);
+  const longDescription = useMemo(() => (video?.description.length ?? 0) > LONG_DESCRIPTION, [video]);
+
+  async function share() {
+    const url = window.location.href;
+    setNote("");
+    try {
+      if (navigator.share) { await navigator.share({ title: video?.title ?? "Kelira video", url }); return; }
+      await navigator.clipboard.writeText(url);
+      setNote("Link copied");
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      setNote("Copy the link from your browser's address bar.");
+    }
+  }
+
+  async function toggleLike() {
+    if (!token) { openAuth(); return; }
+    if (busy) return;
+    const next = !liked;
+    setBusy(true); setNote(""); setLiked(next); setLikeCount((n) => Math.max(0, n + (next ? 1 : -1)));
+    try { const result = await setLike(id, next, token); setLiked(result.liked); setLikeCount(result.likeCount); }
+    catch (cause) { setLiked(!next); setLikeCount((n) => Math.max(0, n + (next ? -1 : 1))); setNote(messageFrom(cause)); if (isAuthError(cause)) openAuth(); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleSubscribe() {
+    if (!video) return;
+    if (!token) { openAuth(); return; }
+    if (busy) return;
+    const next = !subscribed;
+    setBusy(true); setNote(""); setSubscribed(next); setSubscriberCount((n) => Math.max(0, n + (next ? 1 : -1)));
+    try { const result = await setSubscription(video.creator.handle, next, token); setSubscribed(result.subscribed); setSubscriberCount(result.subscriberCount); }
+    catch (cause) { setSubscribed(!next); setSubscriberCount((n) => Math.max(0, n + (next ? -1 : 1))); setNote(messageFrom(cause)); if (isAuthError(cause)) openAuth(); }
+    finally { setBusy(false); }
+  }
+
+  if (playback.status === "error") {
+    return (
+      <div className="empty-state watch-error">
+        <strong>{playback.notFound ? "This video isn’t available" : "Couldn’t load this video"}</strong>
+        <p>{playback.notFound ? "It may be private, still processing, or removed by the creator." : playback.message}</p>
+        <div className="empty-actions">
+          {!playback.notFound && <button className="secondary-button" onClick={() => setReloadKey((n) => n + 1)}>Try again</button>}
+          <Link className="secondary-button" href="/"><ArrowLeft size={16} /> Back to home</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const description = video?.description ?? "";
+  const canSubscribe = Boolean(video && !video.creator.isSelf && video.creator.handle !== user?.handle);
+  return (
+    <div className="watch-layout">
+      <div className="watch-main">
+        {playback.status === "ready" ? <HlsPlayer src={playback.url} poster={video?.thumbnailUrl} title={video?.title ?? "Video"} /> : <div className="player-wrap"><div className="player-frame"><div className="skeleton player-skel" /><div className="spinner" aria-hidden="true" /></div></div>}
+        <h1 className="watch-title">{video ? video.title : detailReady ? "Video" : <span className="skeleton skeleton-line" style={{ display: "block" }} />}</h1>
+        <div className="watch-actions">
+          {video && <div className="watch-creator"><div className="creator-avatar" aria-hidden="true">{video.creator.displayName.slice(0, 1).toUpperCase()}</div><div><strong>{video.creator.displayName}</strong><span>@{video.creator.handle} · {subscriberCount} {subscriberCount === 1 ? "subscriber" : "subscribers"}</span></div></div>}
+          {canSubscribe && <button className={subscribed ? "secondary-button" : "primary-button subscribe"} onClick={() => void toggleSubscribe()} aria-pressed={subscribed}>{subscribed ? "Subscribed" : "Subscribe"}</button>}
+          {video && <button className={`secondary-button${liked ? " active" : ""}`} onClick={() => void toggleLike()} aria-pressed={liked}><ThumbsUp size={16} fill={liked ? "currentColor" : "none"} /> {likeCount}</button>}
+          <button className="secondary-button" onClick={() => void share()}><Share2 size={16} /> Share</button>
+        </div>
+        {note && <p className="share-note" role="status">{note}</p>}
+        {video && (
+          <div className="description-card">
+            {video.createdAt && <div className="description-meta">Published {timeAgo(video.createdAt)}</div>}
+            <p className={expanded || !longDescription ? "" : "clamped"}>{description || "No description provided."}</p>
+            {longDescription && <button className="text-link" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : "Show more"}</button>}
+          </div>
+        )}
+        {detailReady && !video && <p className="muted-note">Details for this video couldn’t be loaded, but playback is available.</p>}
+        {video && <Comments videoId={id} />}
+      </div>
+      <aside className="watch-related" aria-label="More videos">
+        <h2>More videos</h2>
+        {!relatedReady ? <div className="related-list">{[0, 1, 2].map((n) => <div key={n} className="skeleton related-skel" />)}</div>
+          : related.length === 0 ? <p className="muted-note">No other videos yet.</p>
+          : <div className="related-list">{related.map((item, index) => <VideoCard key={item.id} video={item} index={index} variant="row" />)}</div>}
+      </aside>
+    </div>
+  );
+}

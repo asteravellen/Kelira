@@ -1,4 +1,4 @@
-# Reelo architecture
+# Kelira architecture
 
 ## Product surfaces
 

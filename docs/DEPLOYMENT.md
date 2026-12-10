@@ -15,13 +15,13 @@ Set the hosting platform's port/environment configuration if it injects a port d
 
 ## Environment
 
-Copy `.env.example` to a local `.env.local` for development. The current homepage prototype does not require secrets or a database.
+Copy `.env.example` to a local `.env.local` for development. The web app reads videos, comments, likes and subscriptions from the Kelira API, so `NEXT_PUBLIC_API_URL` must point to a reachable API. The API needs PostgreSQL, Redis and S3-compatible storage; set a real `JWT_SECRET` (`openssl rand -base64 48`) — production refuses to start with a placeholder.
 
 ## EthioDeploy
 
 Use the repository root as the project root so the root npm workspace scripts are detected. Configure the Node.js runtime and the install/build/start commands above if the platform asks for them. The exact dashboard labels may differ by deployment version.
 
-The web prototype can deploy independently. Production video upload and playback must not use the web container's local filesystem as permanent storage; connect durable object storage and a CDN in a later infrastructure phase.
+The web app can deploy independently of the API and worker (set `NEXT_PUBLIC_API_URL` and the API's `APP_ORIGIN` to match, since CORS only allows that origin). Production video upload and playback must not use the web container's local filesystem as permanent storage; connect durable object storage and a CDN in a later infrastructure phase.
 
 ## Before production
 

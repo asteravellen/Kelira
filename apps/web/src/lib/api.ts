@@ -1,0 +1,107 @@
+export type Creator = { handle: string; displayName: string };
+export type VideoItem = {
+  id: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string | null;
+  durationSeconds: number | null;
+  createdAt: string;
+  creator: Creator;
+};
+export type VideoDetail = Omit<VideoItem, "creator"> & {
+  creator: Creator & { subscriberCount: number; isSelf: boolean };
+  likeCount: number;
+  commentCount: number;
+  viewer: { liked: boolean; subscribed: boolean } | null;
+};
+export type CommentItem = { id: string; body: string; createdAt: string; user: Creator; mine: boolean };
+export type User = { id: string; email: string; handle: string; displayName: string; role: string };
+
+export const API = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.name = "ApiError"; this.status = status; }
+}
+
+export function messageFrom(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+}
+
+type RequestInit2 = { method?: string; token?: string; body?: unknown; signal?: AbortSignal; fallback: string };
+
+async function request<T>(path: string, init: RequestInit2): Promise<T> {
+  if (!API) throw new ApiError("Kelira API URL is not configured. Set NEXT_PUBLIC_API_URL in the web deployment settings.", 0);
+  const headers: Record<string, string> = {};
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  if (init.token) headers.Authorization = `Bearer ${init.token}`;
+  let response: Response;
+  try {
+    response = await fetch(`${API}${path}`, { method: init.method ?? "GET", cache: "no-store", signal: init.signal, headers, body: init.body !== undefined ? JSON.stringify(init.body) : undefined });
+  } catch (cause) {
+    if (init.signal?.aborted) throw cause;
+    throw new ApiError(`Cannot connect to Kelira API at ${API}. Check NEXT_PUBLIC_API_URL and make sure the API is online.`, 0);
+  }
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError((data as { error?: string } | null)?.error || init.fallback, response.status);
+  return data as T;
+}
+
+/** True when an error means the stored session is no longer valid. */
+export const isAuthError = (error: unknown) => error instanceof ApiError && error.status === 401;
+
+export function isVideoItem(value: unknown): value is VideoItem {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  const c = v.creator as Record<string, unknown> | null | undefined;
+  return typeof v.id === "string" && typeof v.title === "string" && typeof c?.handle === "string" && typeof c?.displayName === "string";
+}
+
+export const FEED_PAGE_SIZE = 24;
+
+/** GET /v1/videos — newest READY + PUBLIC videos; `q` searches title, description and creator on the server. */
+export async function fetchVideos(params: { q?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal): Promise<VideoItem[]> {
+  const search = new URLSearchParams();
+  if (params.q?.trim()) search.set("q", params.q.trim());
+  if (params.limit) search.set("limit", String(params.limit));
+  if (params.offset) search.set("offset", String(params.offset));
+  const query = search.toString();
+  const data = await request<unknown>(`/v1/videos${query ? `?${query}` : ""}`, { signal, fallback: "The video service returned an error." });
+  if (!Array.isArray(data)) throw new ApiError("Video service returned an unexpected response.", 502);
+  return data.filter(isVideoItem).map((v) => ({
+    ...v,
+    description: typeof v.description === "string" ? v.description : "",
+    thumbnailUrl: typeof v.thumbnailUrl === "string" ? v.thumbnailUrl : null,
+    durationSeconds: typeof v.durationSeconds === "number" ? v.durationSeconds : null,
+    createdAt: typeof v.createdAt === "string" ? v.createdAt : ""
+  }));
+}
+
+/** GET /v1/videos/:id — detail with like/comment counts and, when a token is sent, the viewer's own state. */
+export async function fetchVideo(id: string, token?: string, signal?: AbortSignal): Promise<VideoDetail> {
+  const data = await request<VideoDetail>(`/v1/videos/${encodeURIComponent(id)}`, { token, signal, fallback: "Video details are unavailable." });
+  if (!data || typeof data.id !== "string" || typeof data.creator?.handle !== "string" || typeof data.likeCount !== "number") throw new ApiError("The video details response was invalid.", 502);
+  return { ...data, description: data.description ?? "", createdAt: data.createdAt ?? "" };
+}
+
+/** GET /v1/videos/:id/playback — returns an absolute URL of the API-served HLS master playlist. */
+export async function fetchPlayback(id: string, signal?: AbortSignal): Promise<string> {
+  const data = await request<{ playbackUrl?: unknown }>(`/v1/videos/${encodeURIComponent(id)}/playback`, { signal, fallback: "Playback is unavailable" });
+  if (typeof data?.playbackUrl !== "string") throw new ApiError("The playback response was invalid.", 502);
+  return data.playbackUrl.startsWith("http") ? data.playbackUrl : `${API}${data.playbackUrl}`;
+}
+
+export const setLike = (id: string, liked: boolean, token: string) =>
+  request<{ liked: boolean; likeCount: number }>(`/v1/videos/${encodeURIComponent(id)}/like`, { method: liked ? "PUT" : "DELETE", token, fallback: "Could not update your like." });
+
+export const setSubscription = (handle: string, subscribed: boolean, token: string) =>
+  request<{ subscribed: boolean; subscriberCount: number }>(`/v1/creators/${encodeURIComponent(handle)}/subscription`, { method: subscribed ? "PUT" : "DELETE", token, fallback: "Could not update your subscription." });
+
+export const fetchComments = (id: string, params: { limit?: number; offset?: number }, token?: string, signal?: AbortSignal) =>
+  request<{ total: number; items: CommentItem[] }>(`/v1/videos/${encodeURIComponent(id)}/comments?limit=${params.limit ?? 20}&offset=${params.offset ?? 0}`, { token, signal, fallback: "Comments are unavailable." });
+
+export const postComment = (id: string, body: string, token: string) =>
+  request<CommentItem>(`/v1/videos/${encodeURIComponent(id)}/comments`, { method: "POST", token, body: { body }, fallback: "Could not post your comment." });
+
+export const deleteComment = (id: string, commentId: string, token: string) =>
+  request<{ deleted: boolean }>(`/v1/videos/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, { method: "DELETE", token, fallback: "Could not delete the comment." });
